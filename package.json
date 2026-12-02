@@ -1,0 +1,21 @@
+{
+  "name": "packet-hero-resume",
+  "version": "1.0.0",
+  "description": "Open-source bilingual (FA/EN) pixel-art developer resume, Edge SSR portfolio, Packet Hero arcade mini-game, and TOTP-protected admin panel on Cloudflare Workers + D1.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "wrangler dev",
+    "db:migrate:local": "wrangler d1 execute DB --local --file=./migrations/0001_init.sql",
+    "db:seed:local": "wrangler d1 execute DB --local --file=./migrations/0002_seed.sql",
+    "db:migrate:remote": "wrangler d1 execute DB --remote --file=./migrations/0001_init.sql",
+    "db:seed:remote": "wrangler d1 execute DB --remote --file=./migrations/0002_seed.sql",
+    "test": "node --test tests/*.test.js",
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

@@ -1,0 +1,7 @@
+# Copy this file to .dev.vars for local development.
+# In production, set these using: wrangler secret put <NAME>
+
+ADMIN_SECRET_PATH=x-admin-change-me-9f2a
+JWT_SECRET=replace-with-a-long-random-hex-secret-at-least-32-chars
+GAME_TOKEN_SECRET=replace-with-another-random-secret-for-game-sessions
+VISIT_SALT=replace-with-random-salt-for-daily-visitor-hashes

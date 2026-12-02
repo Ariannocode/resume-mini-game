@@ -1,0 +1,166 @@
+import { SITE_CONFIG } from '../../site.config.js';
+import { fromBase64Url, randomHex, signHmacSha256, toBase64Url, verifyHmacSha256 } from '../auth/crypto.js';
+import { checkRateLimit, getClientIp, jsonResponse } from '../config/security.js';
+import { getTopScores } from '../data/store.js';
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+export async function issueGameToken(secret) {
+  const payload = {
+    nonce: randomHex(12),
+    startedAt: Date.now(),
+    gameId: SITE_CONFIG.gameId
+  };
+  const encoded = toBase64Url(encoder.encode(JSON.stringify(payload)));
+  const sig = await signHmacSha256(secret, encoded);
+  return `${encoded}.${sig}`;
+}
+
+export async function verifyGameToken(token, secret, nowMs = Date.now()) {
+  if (!token || typeof token !== 'string') return { ok: false, reason: 'Missing game token' };
+  const parts = token.split('.');
+  if (parts.length !== 2) return { ok: false, reason: 'Malformed game token' };
+  const [encoded, sig] = parts;
+  const validSig = await verifyHmacSha256(secret, encoded, sig);
+  if (!validSig) return { ok: false, reason: 'Invalid game signature' };
+
+  try {
+    const payload = JSON.parse(decoder.decode(fromBase64Url(encoded)));
+    if (!payload.nonce || typeof payload.startedAt !== 'number') {
+      return { ok: false, reason: 'Corrupt token payload' };
+    }
+    const elapsedMs = nowMs - payload.startedAt;
+    if (elapsedMs < 1500) {
+      return { ok: false, reason: 'Game session too short' };
+    }
+    if (elapsedMs > 30 * 60 * 1000) {
+      return { ok: false, reason: 'Game session expired' };
+    }
+    return { ok: true, payload, elapsedSeconds: elapsedMs / 1000 };
+  } catch {
+    return { ok: false, reason: 'Unreadable token' };
+  }
+}
+
+export function validateScoreSubmission({ score, wave, threatsBlocked, maxCombo, elapsedSeconds }) {
+  if (!Number.isInteger(score) || score < 0 || score > 50000) {
+    return 'Score out of valid bounds';
+  }
+  if (score % 5 !== 0) {
+    return 'Invalid score increment';
+  }
+  const safeElapsed = Math.max(1, Number(elapsedSeconds) || 1);
+  const plausibleMax = Math.max(150, Math.ceil(safeElapsed * 85));
+  if (score > plausibleMax) {
+    return 'Score exceeds plausible rate';
+  }
+  if (!Number.isInteger(wave) || wave < 1 || wave > 100) {
+    return 'Invalid wave count';
+  }
+  if (!Number.isInteger(threatsBlocked) || threatsBlocked < 0 || threatsBlocked > 5000) {
+    return 'Invalid threats count';
+  }
+  if (!Number.isInteger(maxCombo) || maxCombo < 0 || maxCombo > 500) {
+    return 'Invalid combo count';
+  }
+  return null;
+}
+
+export function sanitizePlayerName(rawName, isAnonymous) {
+  if (isAnonymous) return 'Anonymous';
+  const cleaned = String(rawName || '')
+    .replace(/[\u0000-\u001f\u007f<>]/g, '')
+    .trim()
+    .slice(0, 20);
+  return cleaned || 'Anonymous';
+}
+
+export async function handleGameApi(request, env, pathname) {
+  const tokenSecret = env.GAME_TOKEN_SECRET || env.JWT_SECRET || 'dev-game-secret';
+
+  if (request.method === 'POST' && pathname === '/api/game/start') {
+    const ip = getClientIp(request);
+    const rl = await checkRateLimit(env.RL_PUBLIC, `gstart:${ip}`);
+    if (!rl.success) {
+      return jsonResponse({ error: 'Rate limit exceeded' }, 429);
+    }
+    const gameToken = await issueGameToken(tokenSecret);
+    return jsonResponse({ gameToken }, 200);
+  }
+
+  if (request.method === 'GET' && pathname === '/api/scores') {
+    const url = new URL(request.url);
+    const limit = Number(url.searchParams.get('limit') || 10);
+    const scores = await getTopScores(env, SITE_CONFIG.gameId, limit);
+    return jsonResponse({ scores }, 200, {
+      'Cache-Control': 'public, max-age=15'
+    });
+  }
+
+  if (request.method === 'POST' && pathname === '/api/scores') {
+    const ip = getClientIp(request);
+    const rl = await checkRateLimit(env.RL_PUBLIC, `gscore:${ip}`);
+    if (!rl.success) {
+      return jsonResponse({ error: 'Too many score submissions' }, 429);
+    }
+
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse({ error: 'Invalid JSON payload' }, 400);
+    }
+
+    const tokenCheck = await verifyGameToken(body.gameToken, tokenSecret);
+    if (!tokenCheck.ok) {
+      return jsonResponse({ error: tokenCheck.reason }, 403);
+    }
+
+    const score = Number(body.score);
+    const wave = Number(body.wave ?? 1);
+    const threatsBlocked = Number(body.threatsBlocked ?? 0);
+    const maxCombo = Number(body.maxCombo ?? 0);
+    const isAnonymous = Boolean(body.isAnonymous);
+    const clientLang = body.lang === 'en' ? 'en' : 'fa';
+
+    const validationErr = validateScoreSubmission({
+      score,
+      wave,
+      threatsBlocked,
+      maxCombo,
+      elapsedSeconds: tokenCheck.elapsedSeconds
+    });
+    if (validationErr) {
+      return jsonResponse({ error: validationErr }, 400);
+    }
+
+    const playerName = sanitizePlayerName(body.playerName, isAnonymous);
+    const finalAnon = isAnonymous || playerName === 'Anonymous' ? 1 : 0;
+
+    if (!env.DB) {
+      return jsonResponse({ error: 'Database not configured' }, 503);
+    }
+
+    // Consume single-use nonce in D1 to prevent replay without touching KV write quota
+    try {
+      await env.DB.prepare('INSERT INTO game_nonces (nonce) VALUES (?)')
+        .bind(tokenCheck.payload.nonce)
+        .run();
+    } catch {
+      return jsonResponse({ error: 'Game session already submitted' }, 409);
+    }
+
+    await env.DB.prepare(
+      `INSERT INTO scores (game_id, player_name, is_anonymous, score, wave_reached, threats_blocked, max_combo, client_lang)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+      .bind(SITE_CONFIG.gameId, playerName, finalAnon, score, wave, threatsBlocked, maxCombo, clientLang)
+      .run();
+
+    const scores = await getTopScores(env, SITE_CONFIG.gameId, 10);
+    return jsonResponse({ ok: true, playerName, score, scores }, 201);
+  }
+
+  return null;
+}

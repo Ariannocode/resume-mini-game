@@ -1,0 +1,508 @@
+import { SITE_CONFIG } from '../../site.config.js';
+import { constantTimeEqual, verifyPassword } from '../auth/crypto.js';
+import { buildSessionCookie, parseCookies, signJwt, verifyJwt } from '../auth/jwt.js';
+import { verifyTotpCode } from '../auth/totp.js';
+import {
+  SESSION_COOKIE_NAME,
+  adminSecurityHeaders,
+  checkRateLimit,
+  getClientIp,
+  isSameOrigin,
+  jsonResponse,
+  sanitizeUrl
+} from '../config/security.js';
+import { getTopScores, invalidatePortfolioCache, safeParseArray } from '../data/store.js';
+import { renderAdminHtml } from '../admin-ui/template.js';
+
+export function matchesAdminSecretPath(pathname, env) {
+  const configured = String(env.ADMIN_SECRET_PATH || '').replace(/^\/+|\/+$/g, '');
+  if (!configured) return false;
+  const cleanPath = pathname.replace(/^\/+|\/+$/g, '');
+  return constantTimeEqual(cleanPath, configured);
+}
+
+async function writeAuditLog(env, { userId = null, action, targetTable = null, targetId = null, status, ip, details = '' }) {
+  if (!env.DB) return;
+  try {
+    await env.DB.prepare(
+      `INSERT INTO audit_logs (user_id, action, target_table, target_id, status, ip_address, details)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    )
+      .bind(userId, action, targetTable, targetId, status, ip, String(details).slice(0, 300))
+      .run();
+  } catch {
+    // Non-fatal
+  }
+}
+
+async function requireAdminSession(request, env) {
+  const jwtSecret = env.JWT_SECRET;
+  if (!jwtSecret) return null;
+  const cookies = parseCookies(request.headers.get('Cookie'));
+  const token = cookies[SESSION_COOKIE_NAME];
+  if (!token) return null;
+  const payload = await verifyJwt(token, jwtSecret);
+  if (!payload || payload.type !== 'admin_session' || !payload.sub) return null;
+  return payload;
+}
+
+export async function handleAdminRoutes(request, env, pathname) {
+  // 1. Secret Admin UI Gate (never placed in public/)
+  if (request.method === 'GET' && matchesAdminSecretPath(pathname, env)) {
+    const session = await requireAdminSession(request, env);
+    return new Response(renderAdminHtml({ authenticated: Boolean(session), username: session?.username || '' }), {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        ...adminSecurityHeaders()
+      }
+    });
+  }
+
+  if (!pathname.startsWith('/api/admin/')) {
+    return null;
+  }
+
+  const ip = getClientIp(request);
+  const jwtSecret = env.JWT_SECRET;
+  if (!jwtSecret || !env.DB) {
+    return jsonResponse({ error: 'Admin service unavailable' }, 503);
+  }
+
+  // CSRF Origin protection on all mutating admin endpoints
+  if (request.method !== 'GET' && !isSameOrigin(request)) {
+    return jsonResponse({ error: 'CSRF Origin check failed' }, 403);
+  }
+
+  // 2. Stage 1: Password Login
+  if (request.method === 'POST' && pathname === '/api/admin/login') {
+    const rl = await checkRateLimit(env.RL_AUTH, `login:${ip}`);
+    if (!rl.success) {
+      await writeAuditLog(env, { action: 'LOGIN_RATE_LIMIT', status: 'BLOCKED', ip });
+      return jsonResponse({ error: 'Too many login attempts. Try again shortly.' }, 429);
+    }
+
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse({ error: 'Invalid JSON' }, 400);
+    }
+
+    const username = String(body.username || '').trim();
+    const password = String(body.password || '');
+    if (!username || !password) {
+      return jsonResponse({ error: 'Username and password required' }, 400);
+    }
+
+    const user = await env.DB.prepare(
+      'SELECT id, username, password_hash, password_salt, is_active FROM users WHERE username = ?'
+    )
+      .bind(username)
+      .first();
+
+    const valid = user && user.is_active === 1 && (await verifyPassword(password, user.password_salt, user.password_hash));
+    if (!valid) {
+      await writeAuditLog(env, {
+        userId: user?.id || null,
+        action: 'PASSWORD_LOGIN',
+        status: 'FAILED',
+        ip,
+        details: `username=${username}`
+      });
+      return jsonResponse({ error: 'Invalid credentials' }, 401);
+    }
+
+    const challengeToken = await signJwt(
+      { type: 'mfa_challenge', sub: user.id, username: user.username },
+      jwtSecret,
+      300
+    );
+    return jsonResponse({ step: 'TOTP_REQUIRED', challengeToken }, 200, adminSecurityHeaders());
+  }
+
+  // 3. Stage 2: TOTP Verification (RFC 6238)
+  if (request.method === 'POST' && pathname === '/api/admin/verify-totp') {
+    const rl = await checkRateLimit(env.RL_AUTH, `totp:${ip}`);
+    if (!rl.success) {
+      await writeAuditLog(env, { action: 'TOTP_RATE_LIMIT', status: 'BLOCKED', ip });
+      return jsonResponse({ error: 'Too many TOTP attempts' }, 429);
+    }
+
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse({ error: 'Invalid JSON' }, 400);
+    }
+
+    const challenge = await verifyJwt(body.challengeToken, jwtSecret);
+    if (!challenge || challenge.type !== 'mfa_challenge') {
+      return jsonResponse({ error: 'Challenge expired or invalid' }, 401);
+    }
+
+    const user = await env.DB.prepare('SELECT id, username, totp_secret, is_active FROM users WHERE id = ?')
+      .bind(challenge.sub)
+      .first();
+    if (!user || user.is_active !== 1) {
+      return jsonResponse({ error: 'Account unavailable' }, 401);
+    }
+
+    const check = await verifyTotpCode(user.totp_secret, body.code, Date.now(), 1, 30);
+    if (!check.valid) {
+      await writeAuditLog(env, { userId: user.id, action: 'TOTP_VERIFY', status: 'FAILED', ip });
+      return jsonResponse({ error: 'Invalid 6-digit TOTP code' }, 401);
+    }
+
+    // Prevent step replay for the same 30s code via KV (low frequency: admin only)
+    if (env.CONTENT_KV) {
+      const replayKey = `totp_used:${user.id}:${check.matchedStep}`;
+      const alreadyUsed = await env.CONTENT_KV.get(replayKey);
+      if (alreadyUsed) {
+        return jsonResponse({ error: 'TOTP code already used; wait for next code' }, 409);
+      }
+      await env.CONTENT_KV.put(replayKey, '1', { expirationTtl: 90 });
+    }
+
+    await env.DB.prepare("UPDATE users SET last_login_at = datetime('now') WHERE id = ?").bind(user.id).run();
+    await writeAuditLog(env, { userId: user.id, action: 'ADMIN_LOGIN', status: 'SUCCESS', ip });
+
+    const sessionToken = await signJwt(
+      { type: 'admin_session', sub: user.id, username: user.username },
+      jwtSecret,
+      7200
+    );
+    const isHttps = new URL(request.url).protocol === 'https:';
+    const cookie = buildSessionCookie(SESSION_COOKIE_NAME, sessionToken, 7200, isHttps);
+
+    return jsonResponse(
+      { ok: true, username: user.username },
+      200,
+      { ...adminSecurityHeaders(), 'Set-Cookie': cookie }
+    );
+  }
+
+  // 4. Logout
+  if (request.method === 'POST' && pathname === '/api/admin/logout') {
+    const session = await requireAdminSession(request, env);
+    if (session) {
+      await writeAuditLog(env, { userId: session.sub, action: 'ADMIN_LOGOUT', status: 'SUCCESS', ip });
+    }
+    const isHttps = new URL(request.url).protocol === 'https:';
+    const clearCookie = buildSessionCookie(SESSION_COOKIE_NAME, '', 0, isHttps);
+    return jsonResponse({ ok: true }, 200, { ...adminSecurityHeaders(), 'Set-Cookie': clearCookie });
+  }
+
+  // 5. All remaining /api/admin/* endpoints require valid session cookie
+  const session = await requireAdminSession(request, env);
+  if (!session) {
+    return jsonResponse({ error: 'Unauthorized' }, 401, adminSecurityHeaders());
+  }
+
+  // Bootstrap all dashboard data
+  if (request.method === 'GET' && pathname === '/api/admin/bootstrap') {
+    const [profile, resumeRes, projectsRes, linksRes, scores, visitSummary, topPaths, auditRes] = await Promise.all([
+      env.DB.prepare('SELECT * FROM site_profile WHERE id = 1').first(),
+      env.DB.prepare('SELECT * FROM resume ORDER BY sort_order ASC, id ASC').all(),
+      env.DB.prepare('SELECT * FROM projects ORDER BY sort_order ASC, id ASC').all(),
+      env.DB.prepare('SELECT * FROM links ORDER BY sort_order ASC, id ASC').all(),
+      getTopScores(env, SITE_CONFIG.gameId, 25),
+      env.DB.prepare(
+        `SELECT COUNT(*) AS total_visits, COUNT(DISTINCT visitor_hash) AS unique_daily_visitors,
+                SUM(CASE WHEN lang = 'fa' THEN 1 ELSE 0 END) AS fa_visits,
+                SUM(CASE WHEN lang = 'en' THEN 1 ELSE 0 END) AS en_visits
+         FROM visits`
+      ).first(),
+      env.DB.prepare(
+        `SELECT path, COUNT(*) AS hits FROM visits GROUP BY path ORDER BY hits DESC LIMIT 10`
+      ).all(),
+      env.DB.prepare(
+        `SELECT id, action, target_table, status, ip_address, details, created_at
+         FROM audit_logs ORDER BY id DESC LIMIT 20`
+      ).all()
+    ]);
+
+    return jsonResponse(
+      {
+        profile,
+        resume: resumeRes?.results || [],
+        projects: (projectsRes?.results || []).map((p) => ({ ...p, tech_stack_list: safeParseArray(p.tech_stack) })),
+        links: linksRes?.results || [],
+        scores,
+        stats: {
+          summary: visitSummary || { total_visits: 0, unique_daily_visitors: 0, fa_visits: 0, en_visits: 0 },
+          topPaths: topPaths?.results || []
+        },
+        auditLogs: auditRes?.results || []
+      },
+      200,
+      adminSecurityHeaders()
+    );
+  }
+
+  // Update Site Profile
+  if (request.method === 'PUT' && pathname === '/api/admin/profile') {
+    const body = await request.json().catch(() => null);
+    if (!body || !body.display_name_fa || !body.display_name_en) {
+      return jsonResponse({ error: 'Display name (FA & EN) is required' }, 400);
+    }
+    const theme = SITE_CONFIG.themes.includes(body.active_theme) ? body.active_theme : SITE_CONFIG.defaultTheme;
+    await env.DB.prepare(
+      `UPDATE site_profile SET
+         display_name_fa = ?, display_name_en = ?,
+         headline_fa = ?, headline_en = ?,
+         bio_fa = ?, bio_en = ?,
+         now_status_fa = ?, now_status_en = ?,
+         seo_keywords_fa = ?, seo_keywords_en = ?,
+         active_theme = ?, updated_by = ?, updated_at = datetime('now')
+       WHERE id = 1`
+    )
+      .bind(
+        String(body.display_name_fa).trim(),
+        String(body.display_name_en).trim(),
+        String(body.headline_fa || '').trim(),
+        String(body.headline_en || '').trim(),
+        String(body.bio_fa || '').trim(),
+        String(body.bio_en || '').trim(),
+        String(body.now_status_fa || '').trim(),
+        String(body.now_status_en || '').trim(),
+        String(body.seo_keywords_fa || '').trim(),
+        String(body.seo_keywords_en || '').trim(),
+        theme,
+        session.sub
+      )
+      .run();
+
+    await invalidatePortfolioCache(env);
+    await writeAuditLog(env, { userId: session.sub, action: 'UPDATE_PROFILE', targetTable: 'site_profile', targetId: 1, status: 'SUCCESS', ip });
+    return jsonResponse({ ok: true }, 200, adminSecurityHeaders());
+  }
+
+  // Resume CRUD
+  if (pathname === '/api/admin/resume' && request.method === 'POST') {
+    const b = await request.json().catch(() => null);
+    if (!b || !['experience', 'education', 'skill'].includes(b.section_type) || !b.title_fa || !b.title_en) {
+      return jsonResponse({ error: 'Valid section_type, title_fa, and title_en are required' }, 400);
+    }
+    const res = await env.DB.prepare(
+      `INSERT INTO resume (section_type, title_fa, title_en, subtitle_fa, subtitle_en, body_fa, body_en, period_label, sort_order, updated_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+      .bind(
+        b.section_type,
+        b.title_fa.trim(),
+        b.title_en.trim(),
+        String(b.subtitle_fa || '').trim(),
+        String(b.subtitle_en || '').trim(),
+        String(b.body_fa || '').trim(),
+        String(b.body_en || '').trim(),
+        String(b.period_label || '').trim(),
+        Number(b.sort_order || 0),
+        session.sub
+      )
+      .run();
+    await invalidatePortfolioCache(env);
+    await writeAuditLog(env, { userId: session.sub, action: 'CREATE_RESUME', targetTable: 'resume', targetId: res.meta?.last_row_id, status: 'SUCCESS', ip });
+    return jsonResponse({ ok: true, id: res.meta?.last_row_id }, 201, adminSecurityHeaders());
+  }
+
+  const resumeMatch = pathname.match(/^\/api\/admin\/resume\/(\d+)$/);
+  if (resumeMatch) {
+    const id = Number(resumeMatch[1]);
+    if (request.method === 'PUT') {
+      const b = await request.json().catch(() => null);
+      if (!b || !['experience', 'education', 'skill'].includes(b.section_type) || !b.title_fa || !b.title_en) {
+        return jsonResponse({ error: 'Invalid resume payload' }, 400);
+      }
+      await env.DB.prepare(
+        `UPDATE resume SET section_type = ?, title_fa = ?, title_en = ?, subtitle_fa = ?, subtitle_en = ?,
+         body_fa = ?, body_en = ?, period_label = ?, sort_order = ?, updated_by = ?, updated_at = datetime('now')
+         WHERE id = ?`
+      )
+        .bind(
+          b.section_type,
+          b.title_fa.trim(),
+          b.title_en.trim(),
+          String(b.subtitle_fa || '').trim(),
+          String(b.subtitle_en || '').trim(),
+          String(b.body_fa || '').trim(),
+          String(b.body_en || '').trim(),
+          String(b.period_label || '').trim(),
+          Number(b.sort_order || 0),
+          session.sub,
+          id
+        )
+        .run();
+      await invalidatePortfolioCache(env);
+      await writeAuditLog(env, { userId: session.sub, action: 'UPDATE_RESUME', targetTable: 'resume', targetId: id, status: 'SUCCESS', ip });
+      return jsonResponse({ ok: true }, 200, adminSecurityHeaders());
+    }
+    if (request.method === 'DELETE') {
+      await env.DB.prepare('DELETE FROM resume WHERE id = ?').bind(id).run();
+      await invalidatePortfolioCache(env);
+      await writeAuditLog(env, { userId: session.sub, action: 'DELETE_RESUME', targetTable: 'resume', targetId: id, status: 'SUCCESS', ip });
+      return jsonResponse({ ok: true }, 200, adminSecurityHeaders());
+    }
+  }
+
+  // Projects CRUD
+  if (pathname === '/api/admin/projects' && request.method === 'POST') {
+    const b = await request.json().catch(() => null);
+    const slug = String(b?.slug || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '');
+    if (!slug || !b?.title_fa || !b?.title_en || !b?.summary_fa || !b?.summary_en) {
+      return jsonResponse({ error: 'Valid slug, titles, and summaries are required' }, 400);
+    }
+    const stackJson = JSON.stringify(safeParseArray(b.tech_stack));
+    const res = await env.DB.prepare(
+      `INSERT INTO projects (slug, title_fa, title_en, summary_fa, summary_en, description_fa, description_en, tech_stack, repo_url, live_url, is_featured, sort_order, updated_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+      .bind(
+        slug,
+        b.title_fa.trim(),
+        b.title_en.trim(),
+        b.summary_fa.trim(),
+        b.summary_en.trim(),
+        String(b.description_fa || b.summary_fa).trim(),
+        String(b.description_en || b.summary_en).trim(),
+        stackJson,
+        sanitizeUrl(b.repo_url),
+        sanitizeUrl(b.live_url),
+        b.is_featured ? 1 : 0,
+        Number(b.sort_order || 0),
+        session.sub
+      )
+      .run();
+    await invalidatePortfolioCache(env);
+    await writeAuditLog(env, { userId: session.sub, action: 'CREATE_PROJECT', targetTable: 'projects', targetId: res.meta?.last_row_id, status: 'SUCCESS', ip });
+    return jsonResponse({ ok: true, id: res.meta?.last_row_id }, 201, adminSecurityHeaders());
+  }
+
+  const projMatch = pathname.match(/^\/api\/admin\/projects\/(\d+)$/);
+  if (projMatch) {
+    const id = Number(projMatch[1]);
+    if (request.method === 'PUT') {
+      const b = await request.json().catch(() => null);
+      const slug = String(b?.slug || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9-]/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '');
+      if (!slug || !b?.title_fa || !b?.title_en) {
+        return jsonResponse({ error: 'Invalid project payload' }, 400);
+      }
+      await env.DB.prepare(
+        `UPDATE projects SET slug = ?, title_fa = ?, title_en = ?, summary_fa = ?, summary_en = ?,
+         description_fa = ?, description_en = ?, tech_stack = ?, repo_url = ?, live_url = ?,
+         is_featured = ?, sort_order = ?, updated_by = ?, updated_at = datetime('now')
+         WHERE id = ?`
+      )
+        .bind(
+          slug,
+          b.title_fa.trim(),
+          b.title_en.trim(),
+          String(b.summary_fa || '').trim(),
+          String(b.summary_en || '').trim(),
+          String(b.description_fa || '').trim(),
+          String(b.description_en || '').trim(),
+          JSON.stringify(safeParseArray(b.tech_stack)),
+          sanitizeUrl(b.repo_url),
+          sanitizeUrl(b.live_url),
+          b.is_featured ? 1 : 0,
+          Number(b.sort_order || 0),
+          session.sub,
+          id
+        )
+        .run();
+      await invalidatePortfolioCache(env);
+      await writeAuditLog(env, { userId: session.sub, action: 'UPDATE_PROJECT', targetTable: 'projects', targetId: id, status: 'SUCCESS', ip });
+      return jsonResponse({ ok: true }, 200, adminSecurityHeaders());
+    }
+    if (request.method === 'DELETE') {
+      await env.DB.prepare('DELETE FROM projects WHERE id = ?').bind(id).run();
+      await invalidatePortfolioCache(env);
+      await writeAuditLog(env, { userId: session.sub, action: 'DELETE_PROJECT', targetTable: 'projects', targetId: id, status: 'SUCCESS', ip });
+      return jsonResponse({ ok: true }, 200, adminSecurityHeaders());
+    }
+  }
+
+  // Links CRUD
+  if (pathname === '/api/admin/links' && request.method === 'POST') {
+    const b = await request.json().catch(() => null);
+    const safeUrl = sanitizeUrl(b?.url, true);
+    if (!b?.platform || !b?.label_fa || !b?.label_en || !safeUrl) {
+      return jsonResponse({ error: 'Valid platform, labels, and https/mailto URL required' }, 400);
+    }
+    const res = await env.DB.prepare(
+      `INSERT INTO links (platform, label_fa, label_en, url, icon_key, sort_order, is_visible, updated_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+      .bind(
+        b.platform.trim(),
+        b.label_fa.trim(),
+        b.label_en.trim(),
+        safeUrl,
+        String(b.icon_key || b.platform).trim().toLowerCase(),
+        Number(b.sort_order || 0),
+        b.is_visible === false ? 0 : 1,
+        session.sub
+      )
+      .run();
+    await invalidatePortfolioCache(env);
+    await writeAuditLog(env, { userId: session.sub, action: 'CREATE_LINK', targetTable: 'links', targetId: res.meta?.last_row_id, status: 'SUCCESS', ip });
+    return jsonResponse({ ok: true, id: res.meta?.last_row_id }, 201, adminSecurityHeaders());
+  }
+
+  const linkMatch = pathname.match(/^\/api\/admin\/links\/(\d+)$/);
+  if (linkMatch) {
+    const id = Number(linkMatch[1]);
+    if (request.method === 'PUT') {
+      const b = await request.json().catch(() => null);
+      const safeUrl = sanitizeUrl(b?.url, true);
+      if (!b?.platform || !b?.label_fa || !b?.label_en || !safeUrl) {
+        return jsonResponse({ error: 'Invalid link payload' }, 400);
+      }
+      await env.DB.prepare(
+        `UPDATE links SET platform = ?, label_fa = ?, label_en = ?, url = ?, icon_key = ?,
+         sort_order = ?, is_visible = ?, updated_by = ?, updated_at = datetime('now')
+         WHERE id = ?`
+      )
+        .bind(
+          b.platform.trim(),
+          b.label_fa.trim(),
+          b.label_en.trim(),
+          safeUrl,
+          String(b.icon_key || b.platform).trim().toLowerCase(),
+          Number(b.sort_order || 0),
+          b.is_visible === false ? 0 : 1,
+          session.sub,
+          id
+        )
+        .run();
+      await invalidatePortfolioCache(env);
+      await writeAuditLog(env, { userId: session.sub, action: 'UPDATE_LINK', targetTable: 'links', targetId: id, status: 'SUCCESS', ip });
+      return jsonResponse({ ok: true }, 200, adminSecurityHeaders());
+    }
+    if (request.method === 'DELETE') {
+      await env.DB.prepare('DELETE FROM links WHERE id = ?').bind(id).run();
+      await invalidatePortfolioCache(env);
+      await writeAuditLog(env, { userId: session.sub, action: 'DELETE_LINK', targetTable: 'links', targetId: id, status: 'SUCCESS', ip });
+      return jsonResponse({ ok: true }, 200, adminSecurityHeaders());
+    }
+  }
+
+  // Leaderboard Moderation (Delete spam score only - NO game settings)
+  const scoreMatch = pathname.match(/^\/api\/admin\/scores\/(\d+)$/);
+  if (scoreMatch && request.method === 'DELETE') {
+    const id = Number(scoreMatch[1]);
+    await env.DB.prepare('DELETE FROM scores WHERE id = ?').bind(id).run();
+    await writeAuditLog(env, { userId: session.sub, action: 'DELETE_SCORE', targetTable: 'scores', targetId: id, status: 'SUCCESS', ip });
+    return jsonResponse({ ok: true }, 200, adminSecurityHeaders());
+  }
+
+  return jsonResponse({ error: 'Admin endpoint not found' }, 404, adminSecurityHeaders());
+}

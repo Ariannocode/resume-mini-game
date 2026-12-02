@@ -1,0 +1,32 @@
+name = "packet-hero-resume"
+main = "src/index.js"
+compatibility_date = "2026-02-01"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "packet-hero-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+[[kv_namespaces]]
+binding = "CONTENT_KV"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+[[ratelimits]]
+name = "RL_PUBLIC"
+namespace_id = "1001"
+simple = { limit = 40, period = 60 }
+
+[[ratelimits]]
+name = "RL_AUTH"
+namespace_id = "1002"
+simple = { limit = 6, period = 60 }
+
+[vars]
+DEFAULT_LANG = "fa"
+SITE_ORIGIN = ""

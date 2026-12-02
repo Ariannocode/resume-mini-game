@@ -1,0 +1,20 @@
+# Dependencies & build
+node_modules/
+.wrangler/
+dist/
+
+# Secrets & local overrides
+.dev.vars
+.env
+.env.*
+!.dev.vars.example
+wrangler.toml
+
+# Local DB / generated setup files
+*.sqlite
+*.db
+migrations/9999_local_admin.sql
+
+# OS / Editor
+.DS_Store
+Thumbs.db
