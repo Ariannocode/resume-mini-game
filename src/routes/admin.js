@@ -14,6 +14,21 @@ import {
 import { getTopScores, invalidatePortfolioCache, safeParseArray } from '../data/store.js';
 import { renderAdminHtml } from '../admin-ui/template.js';
 
+const DUMMY_PBKDF2_SALT = '00000000000000000000000000000000';
+const DUMMY_PBKDF2_HASH = '0000000000000000000000000000000000000000000000000000000000000000';
+
+function isPlainObject(val) {
+  return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
+}
+
+function isNonEmptyString(val) {
+  return typeof val === 'string' && val.trim().length > 0;
+}
+
+function optTrimmedString(val, fallback = '') {
+  return typeof val === 'string' ? val.trim() : fallback;
+}
+
 export function matchesAdminSecretPath(pathname, env) {
   const configured = String(env.ADMIN_SECRET_PATH || '').replace(/^\/+|\/+$/g, '');
   if (!configured) return false;
@@ -89,8 +104,12 @@ export async function handleAdminRoutes(request, env, pathname) {
       return jsonResponse({ error: 'Invalid JSON' }, 400);
     }
 
-    const username = String(body.username || '').trim();
-    const password = String(body.password || '');
+    if (!isPlainObject(body)) {
+      return jsonResponse({ error: 'Invalid JSON' }, 400);
+    }
+
+    const username = optTrimmedString(body.username);
+    const password = typeof body.password === 'string' ? body.password : '';
     if (!username || !password) {
       return jsonResponse({ error: 'Username and password required' }, 400);
     }
@@ -101,7 +120,11 @@ export async function handleAdminRoutes(request, env, pathname) {
       .bind(username)
       .first();
 
-    const valid = user && user.is_active === 1 && (await verifyPassword(password, user.password_salt, user.password_hash));
+    const hasCredentials = Boolean(user && user.is_active === 1 && user.password_salt && user.password_hash);
+    const salt = hasCredentials ? user.password_salt : DUMMY_PBKDF2_SALT;
+    const hash = hasCredentials ? user.password_hash : DUMMY_PBKDF2_HASH;
+    const passwordMatches = await verifyPassword(password, salt, hash);
+    const valid = hasCredentials && passwordMatches;
     if (!valid) {
       await writeAuditLog(env, {
         userId: user?.id || null,
@@ -136,6 +159,10 @@ export async function handleAdminRoutes(request, env, pathname) {
       return jsonResponse({ error: 'Invalid JSON' }, 400);
     }
 
+    if (!isPlainObject(body)) {
+      return jsonResponse({ error: 'Invalid JSON' }, 400);
+    }
+
     const challenge = await verifyJwt(body.challengeToken, jwtSecret);
     if (!challenge || challenge.type !== 'mfa_challenge') {
       return jsonResponse({ error: 'Challenge expired or invalid' }, 401);
@@ -154,17 +181,36 @@ export async function handleAdminRoutes(request, env, pathname) {
       return jsonResponse({ error: 'Invalid 6-digit TOTP code' }, 401);
     }
 
-    // Prevent step replay for the same 30s code via KV (low frequency: admin only)
-    if (env.CONTENT_KV) {
-      const replayKey = `totp_used:${user.id}:${check.matchedStep}`;
-      const alreadyUsed = await env.CONTENT_KV.get(replayKey);
-      if (alreadyUsed) {
+    // Atomic monotonic TOTP replay protection in D1 (prevents step reuse and backward step-1 replay)
+    const updateRes = await env.DB.prepare(
+      "UPDATE users SET last_totp_step = ?, last_login_at = datetime('now') WHERE id = ? AND last_totp_step < ?"
+    )
+      .bind(check.matchedStep, user.id, check.matchedStep)
+      .run();
+
+    const changes = updateRes?.meta?.changes;
+    if (typeof changes === 'number') {
+      if (changes !== 1) {
+        await writeAuditLog(env, { userId: user.id, action: 'TOTP_REPLAY', status: 'BLOCKED', ip });
         return jsonResponse({ error: 'TOTP code already used; wait for next code' }, 409);
       }
-      await env.CONTENT_KV.put(replayKey, '1', { expirationTtl: 90 });
+    } else {
+      // Graceful fallback if mock D1 does not return meta.changes
+      if (typeof user.last_totp_step === 'number' && check.matchedStep <= user.last_totp_step) {
+        await writeAuditLog(env, { userId: user.id, action: 'TOTP_REPLAY', status: 'BLOCKED', ip });
+        return jsonResponse({ error: 'TOTP code already used; wait for next code' }, 409);
+      }
+      if (env.CONTENT_KV) {
+        const replayKey = `totp_used:${user.id}:${check.matchedStep}`;
+        const alreadyUsed = await env.CONTENT_KV.get(replayKey);
+        if (alreadyUsed) {
+          await writeAuditLog(env, { userId: user.id, action: 'TOTP_REPLAY', status: 'BLOCKED', ip });
+          return jsonResponse({ error: 'TOTP code already used; wait for next code' }, 409);
+        }
+        await env.CONTENT_KV.put(replayKey, '1', { expirationTtl: 90 });
+      }
     }
 
-    await env.DB.prepare("UPDATE users SET last_login_at = datetime('now') WHERE id = ?").bind(user.id).run();
     await writeAuditLog(env, { userId: user.id, action: 'ADMIN_LOGIN', status: 'SUCCESS', ip });
 
     const sessionToken = await signJwt(
@@ -243,7 +289,7 @@ export async function handleAdminRoutes(request, env, pathname) {
   // Update Site Profile
   if (request.method === 'PUT' && pathname === '/api/admin/profile') {
     const body = await request.json().catch(() => null);
-    if (!body || !body.display_name_fa || !body.display_name_en) {
+    if (!isPlainObject(body) || !isNonEmptyString(body.display_name_fa) || !isNonEmptyString(body.display_name_en)) {
       return jsonResponse({ error: 'Display name (FA & EN) is required' }, 400);
     }
     const theme = SITE_CONFIG.themes.includes(body.active_theme) ? body.active_theme : SITE_CONFIG.defaultTheme;
@@ -258,16 +304,16 @@ export async function handleAdminRoutes(request, env, pathname) {
        WHERE id = 1`
     )
       .bind(
-        String(body.display_name_fa).trim(),
-        String(body.display_name_en).trim(),
-        String(body.headline_fa || '').trim(),
-        String(body.headline_en || '').trim(),
-        String(body.bio_fa || '').trim(),
-        String(body.bio_en || '').trim(),
-        String(body.now_status_fa || '').trim(),
-        String(body.now_status_en || '').trim(),
-        String(body.seo_keywords_fa || '').trim(),
-        String(body.seo_keywords_en || '').trim(),
+        body.display_name_fa.trim(),
+        body.display_name_en.trim(),
+        optTrimmedString(body.headline_fa),
+        optTrimmedString(body.headline_en),
+        optTrimmedString(body.bio_fa),
+        optTrimmedString(body.bio_en),
+        optTrimmedString(body.now_status_fa),
+        optTrimmedString(body.now_status_en),
+        optTrimmedString(body.seo_keywords_fa),
+        optTrimmedString(body.seo_keywords_en),
         theme,
         session.sub
       )
@@ -281,7 +327,12 @@ export async function handleAdminRoutes(request, env, pathname) {
   // Resume CRUD
   if (pathname === '/api/admin/resume' && request.method === 'POST') {
     const b = await request.json().catch(() => null);
-    if (!b || !['experience', 'education', 'skill'].includes(b.section_type) || !b.title_fa || !b.title_en) {
+    if (
+      !isPlainObject(b) ||
+      !['experience', 'education', 'skill'].includes(b.section_type) ||
+      !isNonEmptyString(b.title_fa) ||
+      !isNonEmptyString(b.title_en)
+    ) {
       return jsonResponse({ error: 'Valid section_type, title_fa, and title_en are required' }, 400);
     }
     const res = await env.DB.prepare(
@@ -292,11 +343,11 @@ export async function handleAdminRoutes(request, env, pathname) {
         b.section_type,
         b.title_fa.trim(),
         b.title_en.trim(),
-        String(b.subtitle_fa || '').trim(),
-        String(b.subtitle_en || '').trim(),
-        String(b.body_fa || '').trim(),
-        String(b.body_en || '').trim(),
-        String(b.period_label || '').trim(),
+        optTrimmedString(b.subtitle_fa),
+        optTrimmedString(b.subtitle_en),
+        optTrimmedString(b.body_fa),
+        optTrimmedString(b.body_en),
+        optTrimmedString(b.period_label),
         Number(b.sort_order || 0),
         session.sub
       )
@@ -311,7 +362,12 @@ export async function handleAdminRoutes(request, env, pathname) {
     const id = Number(resumeMatch[1]);
     if (request.method === 'PUT') {
       const b = await request.json().catch(() => null);
-      if (!b || !['experience', 'education', 'skill'].includes(b.section_type) || !b.title_fa || !b.title_en) {
+      if (
+        !isPlainObject(b) ||
+        !['experience', 'education', 'skill'].includes(b.section_type) ||
+        !isNonEmptyString(b.title_fa) ||
+        !isNonEmptyString(b.title_en)
+      ) {
         return jsonResponse({ error: 'Invalid resume payload' }, 400);
       }
       await env.DB.prepare(
@@ -323,11 +379,11 @@ export async function handleAdminRoutes(request, env, pathname) {
           b.section_type,
           b.title_fa.trim(),
           b.title_en.trim(),
-          String(b.subtitle_fa || '').trim(),
-          String(b.subtitle_en || '').trim(),
-          String(b.body_fa || '').trim(),
-          String(b.body_en || '').trim(),
-          String(b.period_label || '').trim(),
+          optTrimmedString(b.subtitle_fa),
+          optTrimmedString(b.subtitle_en),
+          optTrimmedString(b.body_fa),
+          optTrimmedString(b.body_en),
+          optTrimmedString(b.period_label),
           Number(b.sort_order || 0),
           session.sub,
           id
@@ -348,15 +404,25 @@ export async function handleAdminRoutes(request, env, pathname) {
   // Projects CRUD
   if (pathname === '/api/admin/projects' && request.method === 'POST') {
     const b = await request.json().catch(() => null);
-    const slug = String(b?.slug || '')
-      .toLowerCase()
-      .replace(/[^a-z0-9-]/g, '-')
-      .replace(/-+/g, '-')
-      .replace(/^-|-$/g, '');
-    if (!slug || !b?.title_fa || !b?.title_en || !b?.summary_fa || !b?.summary_en) {
+    const slug = isPlainObject(b) && typeof b.slug === 'string'
+      ? b.slug
+          .toLowerCase()
+          .replace(/[^a-z0-9-]/g, '-')
+          .replace(/-+/g, '-')
+          .replace(/^-|-$/g, '')
+      : '';
+    if (
+      !slug ||
+      !isNonEmptyString(b?.title_fa) ||
+      !isNonEmptyString(b?.title_en) ||
+      !isNonEmptyString(b?.summary_fa) ||
+      !isNonEmptyString(b?.summary_en)
+    ) {
       return jsonResponse({ error: 'Valid slug, titles, and summaries are required' }, 400);
     }
     const stackJson = JSON.stringify(safeParseArray(b.tech_stack));
+    const summaryFa = b.summary_fa.trim();
+    const summaryEn = b.summary_en.trim();
     const res = await env.DB.prepare(
       `INSERT INTO projects (slug, title_fa, title_en, summary_fa, summary_en, description_fa, description_en, tech_stack, repo_url, live_url, is_featured, sort_order, updated_by)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -365,10 +431,10 @@ export async function handleAdminRoutes(request, env, pathname) {
         slug,
         b.title_fa.trim(),
         b.title_en.trim(),
-        b.summary_fa.trim(),
-        b.summary_en.trim(),
-        String(b.description_fa || b.summary_fa).trim(),
-        String(b.description_en || b.summary_en).trim(),
+        summaryFa,
+        summaryEn,
+        optTrimmedString(b.description_fa, summaryFa) || summaryFa,
+        optTrimmedString(b.description_en, summaryEn) || summaryEn,
         stackJson,
         sanitizeUrl(b.repo_url),
         sanitizeUrl(b.live_url),
@@ -387,12 +453,14 @@ export async function handleAdminRoutes(request, env, pathname) {
     const id = Number(projMatch[1]);
     if (request.method === 'PUT') {
       const b = await request.json().catch(() => null);
-      const slug = String(b?.slug || '')
-        .toLowerCase()
-        .replace(/[^a-z0-9-]/g, '-')
-        .replace(/-+/g, '-')
-        .replace(/^-|-$/g, '');
-      if (!slug || !b?.title_fa || !b?.title_en) {
+      const slug = isPlainObject(b) && typeof b.slug === 'string'
+        ? b.slug
+            .toLowerCase()
+            .replace(/[^a-z0-9-]/g, '-')
+            .replace(/-+/g, '-')
+            .replace(/^-|-$/g, '')
+        : '';
+      if (!slug || !isNonEmptyString(b?.title_fa) || !isNonEmptyString(b?.title_en)) {
         return jsonResponse({ error: 'Invalid project payload' }, 400);
       }
       await env.DB.prepare(
@@ -405,10 +473,10 @@ export async function handleAdminRoutes(request, env, pathname) {
           slug,
           b.title_fa.trim(),
           b.title_en.trim(),
-          String(b.summary_fa || '').trim(),
-          String(b.summary_en || '').trim(),
-          String(b.description_fa || '').trim(),
-          String(b.description_en || '').trim(),
+          optTrimmedString(b.summary_fa),
+          optTrimmedString(b.summary_en),
+          optTrimmedString(b.description_fa),
+          optTrimmedString(b.description_en),
           JSON.stringify(safeParseArray(b.tech_stack)),
           sanitizeUrl(b.repo_url),
           sanitizeUrl(b.live_url),
@@ -434,19 +502,26 @@ export async function handleAdminRoutes(request, env, pathname) {
   if (pathname === '/api/admin/links' && request.method === 'POST') {
     const b = await request.json().catch(() => null);
     const safeUrl = sanitizeUrl(b?.url, true);
-    if (!b?.platform || !b?.label_fa || !b?.label_en || !safeUrl) {
+    if (
+      !isPlainObject(b) ||
+      !isNonEmptyString(b.platform) ||
+      !isNonEmptyString(b.label_fa) ||
+      !isNonEmptyString(b.label_en) ||
+      !safeUrl
+    ) {
       return jsonResponse({ error: 'Valid platform, labels, and https/mailto URL required' }, 400);
     }
+    const platform = b.platform.trim();
     const res = await env.DB.prepare(
       `INSERT INTO links (platform, label_fa, label_en, url, icon_key, sort_order, is_visible, updated_by)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     )
       .bind(
-        b.platform.trim(),
+        platform,
         b.label_fa.trim(),
         b.label_en.trim(),
         safeUrl,
-        String(b.icon_key || b.platform).trim().toLowerCase(),
+        (optTrimmedString(b.icon_key) || platform).toLowerCase(),
         Number(b.sort_order || 0),
         b.is_visible === false ? 0 : 1,
         session.sub
@@ -463,20 +538,27 @@ export async function handleAdminRoutes(request, env, pathname) {
     if (request.method === 'PUT') {
       const b = await request.json().catch(() => null);
       const safeUrl = sanitizeUrl(b?.url, true);
-      if (!b?.platform || !b?.label_fa || !b?.label_en || !safeUrl) {
+      if (
+        !isPlainObject(b) ||
+        !isNonEmptyString(b.platform) ||
+        !isNonEmptyString(b.label_fa) ||
+        !isNonEmptyString(b.label_en) ||
+        !safeUrl
+      ) {
         return jsonResponse({ error: 'Invalid link payload' }, 400);
       }
+      const platform = b.platform.trim();
       await env.DB.prepare(
         `UPDATE links SET platform = ?, label_fa = ?, label_en = ?, url = ?, icon_key = ?,
          sort_order = ?, is_visible = ?, updated_by = ?, updated_at = datetime('now')
          WHERE id = ?`
       )
         .bind(
-          b.platform.trim(),
+          platform,
           b.label_fa.trim(),
           b.label_en.trim(),
           safeUrl,
-          String(b.icon_key || b.platform).trim().toLowerCase(),
+          (optTrimmedString(b.icon_key) || platform).toLowerCase(),
           Number(b.sort_order || 0),
           b.is_visible === false ? 0 : 1,
           session.sub,

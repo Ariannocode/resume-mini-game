@@ -5,16 +5,16 @@ INSERT OR IGNORE INTO site_profile (
     seo_keywords_fa, seo_keywords_en, active_theme
 ) VALUES (
     1,
-    'آریان',
+    'آرین',
     'Arian',
     'توسعه‌دهنده سیستم‌ها، بک‌اند و معماری Edge',
     'Systems, Backend & Edge Architecture Developer',
     'مهندس نرم‌افزار علاقه‌مند به ساخت سیستم‌های سریع، سبک و مقاوم در برابر خطا روی لبه شبکه، طراحی APIهای امن و تجربه‌های تعاملی پیکسلی.',
     'Software engineer focused on ultra-lightweight edge architectures, resilient APIs, SQLite/D1 data modeling, and playful pixel-art web experiences.',
-    'در حال توسعه کیت پورتفولیوی اوپن‌سورس روی Cloudflare Workers و مینی‌بازی Packet Hero',
-    'Building an open-source Cloudflare Workers portfolio kit & Packet Hero arcade',
-    'رزومه برنامه‌نویس, توسعه بک‌اند, کلودفلر ورکرز, پورتفولیو اوپن‌سورس, Packet Hero',
-    'developer resume, backend engineer, cloudflare workers, open source portfolio, pixel art game',
+    'در حال توسعه کیت پورتفولیوی اوپن‌سورس روی Cloudflare Workers و مینی‌بازی Bug Ninja',
+    'Building an open-source Cloudflare Workers portfolio kit & Bug Ninja arcade',
+    'رزومه برنامه‌نویس, توسعه بک‌اند, کلودفلر ورکرز, پورتفولیو اوپن‌سورس, Bug Ninja',
+    'developer resume, backend engineer, cloudflare workers, open source portfolio, pixel art game, bug ninja',
     'cyber'
 );
 
@@ -26,7 +26,7 @@ INSERT OR IGNORE INTO resume (id, section_type, title_fa, title_en, subtitle_fa,
 (5, 'skill', 'فرانت‌اند و بازی‌سازی وب', 'Frontend & Web Arcade', 'HTML5 Canvas, Vanilla JS, CSS Grid/RTL, Web Crypto', 'HTML5 Canvas, Vanilla JS, CSS Grid/RTL, Web Crypto', 'ساخت رابط‌های کاربری دوزبانه زیر ۱۰۰ کیلوبایت بدون فریم‌ورک‌های سنگین.', 'Sub-100KB bilingual interfaces and 60fps Canvas games with zero heavy frameworks.', 'Core', 5);
 
 INSERT OR IGNORE INTO projects (id, slug, title_fa, title_en, summary_fa, summary_en, description_fa, description_en, tech_stack, repo_url, live_url, is_featured, sort_order) VALUES
-(1, 'packet-hero-portfolio', 'پورتفولیوی پیکسلی + Packet Hero', 'Pixel Portfolio + Packet Hero', 'سایت رزومه دوزبانه با Edge SSR، بازی آرکید ۶۰ فریم و پنل ادمین TOTP.', 'Bilingual Edge-SSR resume site with a 60fps arcade game and TOTP admin panel.', 'یک پروژه اوپن‌سورس با حجم کل زیر ۱۰۰ کیلوبایت که روی Cloudflare Workers و D1 اجرا می‌شود. دارای موتور سئوی کامل، جدول امتیازات ضدتقلب و پنل مدیریت مخفی.', 'An open-source sub-100KB portfolio running on Cloudflare Workers and D1 featuring Edge SSR SEO, anti-tamper arcade leaderboard, and hidden TOTP admin.', '["Cloudflare Workers","D1 SQLite","Vanilla JS","Canvas 2D","Web Crypto"]', 'https://github.com/Ariannocode/resume-mini-game', '', 1, 1),
+(1, 'bug-ninja-portfolio', 'پورتفولیوی پیکسلی + Bug Ninja', 'Pixel Portfolio + Bug Ninja', 'سایت رزومه دوزبانه با Edge SSR، بازی آرکید ۶۰ فریم و پنل ادمین TOTP.', 'Bilingual Edge-SSR resume site with a 60fps arcade game and TOTP admin panel.', 'یک پروژه اوپن‌سورس با حجم کل زیر ۱۰۰ کیلوبایت که روی Cloudflare Workers و D1 اجرا می‌شود. دارای موتور سئوی کامل، جدول امتیازات ضدتقلب و پنل مدیریت مخفی.', 'An open-source sub-100KB portfolio running on Cloudflare Workers and D1 featuring Edge SSR SEO, anti-tamper arcade leaderboard, and hidden TOTP admin.', '["Cloudflare Workers","D1 SQLite","Vanilla JS","Canvas 2D","Web Crypto"]', 'https://github.com/Ariannocode/resume-mini-game', '', 1, 1),
 (2, 'edge-totp-guard', 'ماژول احراز هویت Edge TOTP', 'Edge TOTP Auth Guard', 'پیاده‌سازی خالص RFC 6238 و PBKDF2 با Web Crypto API.', 'Zero-dependency RFC 6238 TOTP & PBKDF2 using native Web Crypto API.', 'کتابخانه سبک احراز هویت دو مرحله‌ای برای محیط‌های Serverless که بدون نیاز به پکیج‌های Node کار می‌کند و در برابر حملات Timing مقاوم است.', 'Serverless-first 2FA module built strictly on standard Web Crypto primitives with constant-time verification and step-replay defense.', '["Web Crypto","HMAC-SHA1","JWT","RFC 6238"]', 'https://github.com/Ariannocode/resume-mini-game', '', 1, 2),
 (3, 'bilingual-seo-ssr', 'موتور SSR دوزبانه لبه شبکه', 'Edge Bilingual SSR Engine', 'تولید آنی صفحات فارسی/انگلیسی با hreflang، JSON-LD و llms.txt.', 'Instant FA/EN HTML rendering with hreflang, JSON-LD, and llms.txt.', 'الگوی رندر سمت سرور در لبه شبکه برای دستیابی به امتیاز ۱۰۰ در سئو و دیده شدن در موتورهای جستجوی هوش مصنوعی بدون نیاز به فریم‌ورک.', 'Framework-free server rendering at the edge engineered for 100 Lighthouse SEO and AI search citation readiness.', '["Edge SSR","JSON-LD","hreflang","llms.txt"]', 'https://github.com/Ariannocode/resume-mini-game', '', 0, 3);
 
@@ -37,6 +37,6 @@ INSERT OR IGNORE INTO links (id, platform, label_fa, label_en, url, icon_key, so
 (4, 'email', 'ایمیل مستقیم (Email)', 'Direct Email', 'mailto:hello@ariannocode.dev', 'email', 4, 1);
 
 INSERT OR IGNORE INTO scores (id, game_id, player_name, is_anonymous, score, wave_reached, threats_blocked, max_combo, client_lang) VALUES
-(1, 'packet-hero', 'Arian_Root', 0, 420, 4, 34, 9, 'en'),
-(2, 'packet-hero', 'KernelNinja', 0, 310, 3, 25, 7, 'fa'),
-(3, 'packet-hero', 'Anonymous', 1, 180, 2, 16, 4, 'fa');
+(1, 'bug-ninja', 'Arian_Root', 0, 420, 4, 34, 9, 'en'),
+(2, 'bug-ninja', 'KernelNinja', 0, 310, 3, 25, 7, 'fa'),
+(3, 'bug-ninja', 'Anonymous', 1, 180, 2, 16, 4, 'fa');

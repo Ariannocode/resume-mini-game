@@ -11,8 +11,8 @@ export function renderLlmsTxt(origin, data) {
     `Persian Bio: ${profile.bio_fa}`,
     '',
     `## Canonical URLs`,
-    `- Persian Portfolio (RTL): ${origin}/fa/`,
-    `- English Portfolio (LTR): ${origin}/en/`,
+    `- [Persian Portfolio (RTL)](${origin}/fa/)`,
+    `- [English Portfolio (LTR)](${origin}/en/)`,
     '',
     `## Experience & Skills`
   ];
@@ -26,16 +26,15 @@ export function renderLlmsTxt(origin, data) {
   lines.push('', `## Active Projects`);
   for (const p of projects) {
     const stack = (p.tech_stack_list || []).join(', ');
+    const repoPart = p.repo_url ? ` [Source Code](${p.repo_url})` : '';
     lines.push(
-      `- **${p.title_en}** (${origin}/en/projects/${p.slug}): ${p.summary_en} [Stack: ${stack}]${
-        p.repo_url ? ` Repo: ${p.repo_url}` : ''
-      }`
+      `- [${p.title_en}](${origin}/en/projects/${p.slug}): ${p.summary_en} [Stack: ${stack}]${repoPart}`
     );
   }
 
   lines.push('', `## Direct Links`);
   for (const l of links) {
-    lines.push(`- ${l.label_en}: ${l.url}`);
+    lines.push(`- [${l.label_en}](${l.url})`);
   }
 
   return lines.join('\n') + '\n';

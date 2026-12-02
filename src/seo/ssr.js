@@ -3,94 +3,84 @@ import { escapeHtml, sanitizeUrl } from '../config/security.js';
 
 const UI_TEXT = {
   fa: {
-    navResume: 'رزومه',
-    navProjects: 'پروژه‌ها',
-    navGame: 'بازی Packet Hero',
-    navConnect: 'ارتباط',
+    backBtn: 'بازگشت <',
     langSwitch: 'EN',
-    langSwitchLabel: 'Switch to English',
-    cmdHint: 'Ctrl+K',
-    statusOk: '200 OK',
-    nowLabel: 'در حال حاضر',
-    playCta: 'شروع بازی Packet Hero',
-    printCta: 'خروجی PDF رزومه',
-    forkCta: 'ساخت نسخه شخصی (Open Source)',
-    resumeTitle: 'تجربه، تحصیلات و مهارت‌ها',
+    langSwitchLabel: 'EN — Switch to English',
+    homeSubtitle: 'وب‌سایت رزومه',
+    menuAbout: 'درباره من',
+    menuProjects: 'پروژه‌ها',
+    menuGame: 'شروع بازی',
+    menuConnect: 'ارتباط با من',
+    menuRepo: 'مخزن گیت‌هاب',
+    printCta: 'چاپ / خروجی PDF',
+    statLvlLabel: 'سطح',
+    statLvlVal: 'ارشد',
+    statClassLabel: 'تخصص',
+    statClassVal: 'فول‌استک',
+    statFuelLabel: 'سوخت',
+    statFuelVal: 'قهوه ☕',
     expTitle: 'سوابق شغلی',
     eduTitle: 'تحصیلات',
     skillTitle: 'مهارت‌های فنی',
-    projectsTitle: 'پروژه‌های فعال',
+    projectsTitle: 'پروژه‌ها',
     viewProject: 'جزئیات پروژه',
     repoLink: 'سورس کد',
     liveLink: 'دموی زنده',
-    backHome: 'بازگشت به صفحه اصلی',
-    connectTitle: 'بیایید در ارتباط باشیم',
-    connectNote: 'ارتباط مستقیم و سریع — بدون فرم و واسطه.',
-    gameTitle: 'PACKET HERO // نگهبان سرور',
-    gameSubtitle: 'ترافیک مخرب (SQLi، DDoS، Zero-Day) را بزنید و پکیج‌های سالم (PR Merged، 200 OK، ☕) را عبور دهید!',
+    backHome: 'بازگشت به خانه',
+    selectChannel: 'یک مسیر ارتباطی انتخاب کنید',
+    gameTitle: 'باگ نینجا',
+    gameSubtitle: 'باگ‌ها (قرمز/هشدار/گلیچ) را ببرید (+۱۰) و از فایل‌های سالم کد دوری کنید!',
     scoreLabel: 'امتیاز',
-    waveLabel: 'موج',
-    livesLabel: 'جان سرور',
-    comboLabel: 'کمبو',
-    startBtn: 'شروع دفاع از سرور',
+    livesLabel: 'جان',
+    startBtn: 'شروع بازی',
     playAgainBtn: 'بازی مجدد',
-    gameOverTitle: 'سرور از دست رفت!',
+    gameOverTitle: 'پایان بازی',
     finalScoreLabel: 'امتیاز نهایی',
-    namePlaceholder: 'نام شما (اختیاری)',
-    anonLabel: 'ثبت به‌صورت ناشناس (Anonymous)',
-    submitScoreBtn: 'ثبت امتیاز در جدول',
-    skipScoreBtn: 'مشاهده جدول بدون ثبت',
-    leaderboardTitle: 'برترین نگهبانان سرور',
-    controlsHint: 'حرکت: کشیدن انگشت روی صفحه بازی، دکمه‌های چپ/راست یا کلیدهای جهت‌دار',
-    themeLabel: 'تم',
-    cmdTitle: 'پالت دستورات سریع',
-    cmdPlaceholder: 'جستجوی بخش یا دستور...',
+    namePlaceholder: 'نام شما_',
+    anonLabel: 'ثبت به‌صورت ناشناس',
+    submitScoreBtn: 'ثبت امتیاز',
+    leaderboardTitle: 'جدول برترین‌ها',
     notFoundTitle: 'پروژه پیدا نشد (404)',
     notFoundBody: 'پروژه مورد نظر در حال حاضر موجود نیست.'
   },
   en: {
-    navResume: 'Resume',
-    navProjects: 'Projects',
-    navGame: 'Packet Hero',
-    navConnect: 'Connect',
+    backBtn: '< BACK',
     langSwitch: 'فا',
-    langSwitchLabel: 'تغییر به فارسی',
-    cmdHint: 'Ctrl+K',
-    statusOk: '200 OK',
-    nowLabel: 'NOW',
-    playCta: 'Play Packet Hero',
-    printCta: 'Print / Save PDF',
-    forkCta: 'Fork Open-Source Kit',
-    resumeTitle: 'Experience, Education & Skills',
-    expTitle: 'Experience',
-    eduTitle: 'Education',
-    skillTitle: 'Technical Stack',
-    projectsTitle: 'Active Projects',
-    viewProject: 'Project Details',
-    repoLink: 'Source Code',
-    liveLink: 'Live Demo',
-    backHome: 'Back to Portfolio',
-    connectTitle: "Let's Connect",
-    connectNote: 'Direct channels only — no forms, no friction.',
-    gameTitle: 'PACKET HERO // SERVER GUARD',
-    gameSubtitle: 'Blast malicious traffic (SQLi, DDoS, Zero-Day) and let healthy packets (PR Merged, 200 OK, ☕) pass safely!',
+    langSwitchLabel: 'فا — تغییر به فارسی',
+    homeSubtitle: 'RESUME WEBSITE',
+    menuAbout: 'ABOUT ME',
+    menuProjects: 'PROJECTS',
+    menuGame: 'PLAY A GAME',
+    menuConnect: "LET'S CONNECT",
+    menuRepo: 'GITHUB REPOSITORY',
+    printCta: 'PRINT / SAVE PDF',
+    statLvlLabel: 'LVL',
+    statLvlVal: 'SENIOR',
+    statClassLabel: 'CLASS',
+    statClassVal: 'FULL-STACK',
+    statFuelLabel: 'FUEL',
+    statFuelVal: 'COFFEE',
+    expTitle: 'EXPERIENCE',
+    eduTitle: 'EDUCATION',
+    skillTitle: 'SKILLS',
+    projectsTitle: 'PROJECTS',
+    viewProject: 'DETAILS',
+    repoLink: 'SOURCE CODE',
+    liveLink: 'LIVE DEMO',
+    backHome: 'BACK HOME',
+    selectChannel: 'SELECT A CHANNEL',
+    gameTitle: 'BUG NINJA',
+    gameSubtitle: 'Slash bugs (beetle, warning, glitch) for +10 pts. Avoid healthy code files!',
     scoreLabel: 'SCORE',
-    waveLabel: 'WAVE',
-    livesLabel: 'UPTIME',
-    comboLabel: 'COMBO',
-    startBtn: 'DEFEND SERVER',
+    livesLabel: 'LIVES',
+    startBtn: 'START GAME',
     playAgainBtn: 'PLAY AGAIN',
-    gameOverTitle: 'SERVER OVERLOADED!',
+    gameOverTitle: 'GAME OVER',
     finalScoreLabel: 'FINAL SCORE',
-    namePlaceholder: 'Player name (optional)',
-    anonLabel: 'Submit as Anonymous',
-    submitScoreBtn: 'Save Score',
-    skipScoreBtn: 'View Leaderboard',
-    leaderboardTitle: 'Top Server Guards',
-    controlsHint: 'Controls: Drag finger on screen, tap Left/Right buttons, or use Arrow keys',
-    themeLabel: 'Theme',
-    cmdTitle: 'Quick Command Palette',
-    cmdPlaceholder: 'Jump to section or action...',
+    namePlaceholder: 'ENTER NAME_',
+    anonLabel: 'SUBMIT ANONYMOUSLY',
+    submitScoreBtn: 'SUBMIT SCORE',
+    leaderboardTitle: 'TOP SCORES',
     notFoundTitle: 'Project Not Found (404)',
     notFoundBody: 'The requested project could not be located.'
   }
@@ -100,26 +90,127 @@ function pickField(row, base, lang) {
   return lang === 'fa' ? row[`${base}_fa`] || row[`${base}_en`] || '' : row[`${base}_en`] || row[`${base}_fa`] || '';
 }
 
-function renderPixelBrandSvg() {
-  return `<svg class="pixel-emblem" width="28" height="28" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-    <rect x="4" y="1" width="8" height="2" fill="var(--accent-cyan)"/>
-    <rect x="2" y="3" width="12" height="4" fill="var(--bg-inset)"/>
-    <rect x="1" y="7" width="14" height="6" fill="var(--border-pixel)"/>
-    <rect x="3" y="9" width="2" height="2" fill="var(--accent-emerald)"/>
-    <rect x="7" y="9" width="2" height="2" fill="var(--accent-cyan)"/>
-    <rect x="11" y="9" width="2" height="2" fill="var(--accent-amber)"/>
-    <rect x="0" y="13" width="16" height="2" fill="var(--border-hi)"/>
+function renderCodeEmblemSvg() {
+  return `<svg class="pixel-emblem" width="56" height="56" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="4" y="4" width="2" height="2" fill="#68F2A5"/>
+    <rect x="2" y="6" width="2" height="2" fill="#68F2A5"/>
+    <rect x="0" y="8" width="2" height="2" fill="#68F2A5"/>
+    <rect x="2" y="10" width="2" height="2" fill="#68F2A5"/>
+    <rect x="4" y="12" width="2" height="2" fill="#68F2A5"/>
+    <rect x="9" y="3" width="2" height="2" fill="#76E4F7"/>
+    <rect x="8" y="5" width="2" height="3" fill="#76E4F7"/>
+    <rect x="7" y="8" width="2" height="3" fill="#76E4F7"/>
+    <rect x="6" y="11" width="2" height="2" fill="#76E4F7"/>
+    <rect x="10" y="4" width="2" height="2" fill="#68F2A5"/>
+    <rect x="12" y="6" width="2" height="2" fill="#68F2A5"/>
+    <rect x="14" y="8" width="2" height="2" fill="#68F2A5"/>
+    <rect x="12" y="10" width="2" height="2" fill="#68F2A5"/>
+    <rect x="10" y="12" width="2" height="2" fill="#68F2A5"/>
+  </svg>`;
+}
+
+function renderDevPortraitSvg() {
+  return `<svg class="pixel-portrait" width="48" height="48" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+    <rect width="16" height="16" fill="#0D111A"/>
+    <!-- Dark hair -->
+    <rect x="4" y="1" width="8" height="2" fill="#1E293B"/>
+    <rect x="3" y="2" width="10" height="3" fill="#111827"/>
+    <rect x="3" y="5" width="2" height="3" fill="#111827"/>
+    <rect x="11" y="5" width="2" height="3" fill="#111827"/>
+    <!-- Face -->
+    <rect x="5" y="4" width="6" height="6" fill="#F2C6A0"/>
+    <rect x="6" y="9" width="4" height="2" fill="#E3AE84"/>
+    <!-- Glasses -->
+    <rect x="4" y="5" width="3" height="3" fill="#0D111A"/>
+    <rect x="9" y="5" width="3" height="3" fill="#0D111A"/>
+    <rect x="7" y="6" width="2" height="1" fill="#0D111A"/>
+    <rect class="eye-blink" x="5" y="6" width="1" height="1" fill="#76E4F7"/>
+    <rect class="eye-blink" x="10" y="6" width="1" height="1" fill="#76E4F7"/>
+    <!-- Smile -->
+    <rect x="7" y="8" width="2" height="1" fill="#8C5239"/>
+    <!-- Hoodie -->
+    <rect x="2" y="11" width="12" height="5" fill="#2A3244"/>
+    <rect x="4" y="11" width="8" height="2" fill="#1E2536"/>
+    <rect x="6" y="12" width="1" height="3" fill="#68F2A5"/>
+    <rect x="9" y="12" width="1" height="3" fill="#68F2A5"/>
   </svg>`;
 }
 
 function renderLinkIcon(iconKey) {
   const map = {
-    github: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="4" y="2" width="8" height="10" fill="currentColor"/><rect x="2" y="4" width="2" height="6" fill="currentColor"/><rect x="12" y="4" width="2" height="6" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="var(--bg-void)"/><rect x="9" y="5" width="2" height="2" fill="var(--bg-void)"/><rect x="5" y="12" width="2" height="2" fill="currentColor"/><rect x="9" y="12" width="2" height="2" fill="currentColor"/></svg>`,
-    telegram: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><polygon points="1,8 14,2 11,14 7,10 11,5 5,9" fill="currentColor"/></svg>`,
-    instagram: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="2" y="2" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"/><rect x="6" y="6" width="4" height="4" fill="currentColor"/><rect x="11" y="4" width="1" height="1" fill="currentColor"/></svg>`,
-    email: `<svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="3" width="14" height="10" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="5" width="2" height="2" fill="currentColor"/><rect x="5" y="7" width="6" height="2" fill="currentColor"/><rect x="11" y="5" width="2" height="2" fill="currentColor"/></svg>`
+    email: `<svg width="24" height="24" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+      <rect x="1" y="3" width="14" height="10" fill="none" stroke="currentColor" stroke-width="2"/>
+      <rect x="2" y="4" width="2" height="2" fill="currentColor"/>
+      <rect x="4" y="6" width="2" height="2" fill="currentColor"/>
+      <rect x="6" y="8" width="4" height="2" fill="currentColor"/>
+      <rect x="10" y="6" width="2" height="2" fill="currentColor"/>
+      <rect x="12" y="4" width="2" height="2" fill="currentColor"/>
+    </svg>`,
+    github: `<svg width="24" height="24" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+      <rect x="3" y="2" width="2" height="2" fill="currentColor"/>
+      <rect x="11" y="2" width="2" height="2" fill="currentColor"/>
+      <rect x="3" y="4" width="10" height="7" fill="currentColor"/>
+      <rect x="2" y="6" width="12" height="3" fill="currentColor"/>
+      <rect x="5" y="6" width="2" height="2" fill="#0D111A"/>
+      <rect x="9" y="6" width="2" height="2" fill="#0D111A"/>
+      <rect x="5" y="11" width="6" height="3" fill="currentColor"/>
+      <rect x="3" y="10" width="2" height="2" fill="currentColor"/>
+    </svg>`,
+    instagram: `<svg width="24" height="24" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+      <rect x="2" y="2" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"/>
+      <rect x="6" y="6" width="4" height="4" fill="currentColor"/>
+      <rect x="7" y="7" width="2" height="2" fill="#0D111A"/>
+      <rect x="10" y="4" width="2" height="2" fill="currentColor"/>
+    </svg>`,
+    telegram: `<svg width="24" height="24" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+      <rect x="11" y="2" width="3" height="2" fill="currentColor"/>
+      <rect x="7" y="4" width="7" height="2" fill="currentColor"/>
+      <rect x="2" y="6" width="11" height="2" fill="currentColor"/>
+      <rect x="4" y="8" width="8" height="2" fill="currentColor"/>
+      <rect x="6" y="10" width="5" height="2" fill="currentColor"/>
+      <rect x="8" y="12" width="2" height="2" fill="currentColor"/>
+    </svg>`
   };
   return map[iconKey] || map.github;
+}
+
+function renderSkillChips(skills, safeLang) {
+  const chips = [];
+  for (const item of skills) {
+    const sub = pickField(item, 'subtitle', safeLang);
+    const title = pickField(item, 'title', safeLang);
+    const parts = sub
+      ? sub
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [title];
+    for (const chip of parts) {
+      if (chip) {
+        chips.push(`<span class="skill-chip">${escapeHtml(chip)}</span>`);
+      }
+    }
+  }
+  return chips.join('');
+}
+
+function renderTimelineItems(items, safeLang) {
+  return items
+    .map(
+      (item) => `
+              <article class="timeline-item">
+                <div class="timeline-node" aria-hidden="true"></div>
+                <div class="timeline-content">
+                  <div class="item-top">
+                    <h4>${escapeHtml(pickField(item, 'title', safeLang))}</h4>
+                    <span class="period-tag">${escapeHtml(item.period_label || '')}</span>
+                  </div>
+                  <p class="item-sub">${escapeHtml(pickField(item, 'subtitle', safeLang))}</p>
+                  <p class="item-body">${escapeHtml(pickField(item, 'body', safeLang))}</p>
+                </div>
+              </article>`
+    )
+    .join('');
 }
 
 export function renderPortfolioHtml({ origin, lang, data, topScores = [], projectSlug = null }) {
@@ -215,188 +306,105 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
     .map(
       (s, idx) => `
       <li>
-        <span class="lb-rank">#${idx + 1}</span>
+        <span class="lb-rank">${String(idx + 1).padStart(2, '0')}</span>
         <span class="lb-name">${escapeHtml(s.player_name)}</span>
-        <span class="lb-meta">W${Number(s.wave_reached || 1)}</span>
         <strong class="lb-score">${Number(s.score || 0)}</strong>
       </li>`
     )
     .join('');
 
-  const mainContent = projectSlug
-    ? renderProjectDetailMain({ selectedProject, isProjectNotFound, safeLang, t, origin })
+  const topBarHtml = projectSlug
+    ? `
+      <header id="top-bar" class="top-bar">
+        <a id="btn-back" class="pixel-btn btn-back" href="/${safeLang}/#projects">${escapeHtml(t.backBtn)}</a>
+        <span id="top-title" class="top-title">${escapeHtml(t.projectsTitle)}</span>
+        <a class="lang-pill" href="${escapeHtml(switchHref)}" hreflang="${otherLang}" aria-label="${escapeHtml(t.langSwitchLabel)}">${escapeHtml(t.langSwitch)}</a>
+      </header>`
     : `
-      <section class="hero pixel-box" id="top">
-        <div class="hero-status-bar">
-          <span class="pixel-badge badge-live"><i class="led-dot" aria-hidden="true"></i>${escapeHtml(t.statusOk)}</span>
+      <header id="top-bar" class="top-bar is-home">
+        <button type="button" id="btn-back" class="pixel-btn btn-back">${escapeHtml(t.backBtn)}</button>
+        <span id="top-title" class="top-title"></span>
+        <a class="lang-pill" href="${escapeHtml(switchHref)}" hreflang="${otherLang}" aria-label="${escapeHtml(t.langSwitchLabel)}">${escapeHtml(t.langSwitch)}</a>
+      </header>`;
+
+  const mainContent = projectSlug
+    ? renderProjectDetailMain({ selectedProject, isProjectNotFound, safeLang, t })
+    : `
+      <section id="view-home" class="view active" aria-labelledby="home-name">
+        <div class="home-hero">
+          <div class="home-emblem">${renderCodeEmblemSvg()}</div>
+          <h1 id="home-name" class="home-title">${escapeHtml(ownerName)}</h1>
+          <p class="home-subtitle">${escapeHtml(t.homeSubtitle)}</p>
+        </div>
+        <nav class="home-menu" aria-label="Primary">
+          <button type="button" class="pixel-menu-btn is-primary" data-view="about">${escapeHtml(t.menuAbout)}</button>
+          <button type="button" class="pixel-menu-btn" data-view="projects">${escapeHtml(t.menuProjects)}</button>
+          <button type="button" class="pixel-menu-btn" data-view="game">${escapeHtml(t.menuGame)}</button>
+          <button type="button" class="pixel-menu-btn" data-view="connect">${escapeHtml(t.menuConnect)}</button>
+          <a class="pixel-menu-btn is-external" href="${escapeHtml(SITE_CONFIG.repoUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t.menuRepo)}</a>
+        </nav>
+        <footer class="home-footer">
+          <span>v1.0</span>
+        </footer>
+      </section>
+
+      <section id="view-about" class="view" aria-labelledby="about-heading">
+        <article class="pixel-card about-profile-card">
+          <div class="about-profile-head">
+            <div class="pixel-portrait-frame">${renderDevPortraitSvg()}</div>
+            <div class="about-profile-meta">
+              <h2 id="about-heading" class="about-name">${escapeHtml(ownerName)}</h2>
+              <p class="about-headline">${escapeHtml(headline)}</p>
+            </div>
+          </div>
           ${
             nowStatus
-              ? `<span class="now-ticker"><strong>${escapeHtml(t.nowLabel)}:</strong> ${escapeHtml(nowStatus)}</span>`
+              ? `<div class="status-pill"><span class="status-led" aria-hidden="true"></span><span>${escapeHtml(nowStatus)}</span></div>`
               : ''
           }
-        </div>
-        <div class="hero-grid">
-          <div class="hero-copy">
-            <h1 class="hero-name">${escapeHtml(ownerName)}</h1>
-            <p class="hero-headline">${escapeHtml(headline)}</p>
-            <p class="hero-bio">${escapeHtml(bio)}</p>
-            <div class="hero-actions">
-              <a class="pixel-btn btn-primary" href="#game">${escapeHtml(t.playCta)}</a>
-              <button class="pixel-btn btn-secondary" type="button" id="print-cv-btn">${escapeHtml(t.printCta)}</button>
+          <p class="about-bio">${escapeHtml(bio)}</p>
+          <div class="rpg-stats-row">
+            <div class="rpg-stat">
+              <span class="rpg-stat-label">${escapeHtml(t.statLvlLabel)}</span>
+              <strong class="rpg-stat-val">${escapeHtml(t.statLvlVal)}</strong>
+            </div>
+            <div class="rpg-stat">
+              <span class="rpg-stat-label">${escapeHtml(t.statClassLabel)}</span>
+              <strong class="rpg-stat-val">${escapeHtml(t.statClassVal)}</strong>
+            </div>
+            <div class="rpg-stat">
+              <span class="rpg-stat-label">${escapeHtml(t.statFuelLabel)}</span>
+              <strong class="rpg-stat-val">${escapeHtml(t.statFuelVal)}</strong>
             </div>
           </div>
-          <div class="hero-rack" aria-hidden="true">
-            <div class="rack-unit">
-              <span class="rack-label">EDGE_NODE</span>
-              <span class="rack-val">CF-WORKERS</span>
-            </div>
-            <div class="rack-unit">
-              <span class="rack-label">STORAGE</span>
-              <span class="rack-val">D1 + KV</span>
-            </div>
-            <div class="rack-unit">
-              <span class="rack-label">ARCADE</span>
-              <span class="rack-val">PACKET HERO</span>
-            </div>
-            <div class="rack-unit">
-              <span class="rack-label">LOCALE</span>
-              <span class="rack-val">${safeLang.toUpperCase()} / ${dir.toUpperCase()}</span>
-            </div>
+          <div class="about-actions">
+            <button type="button" class="pixel-btn btn-mint" id="print-cv-btn">${escapeHtml(t.printCta)}</button>
           </div>
-        </div>
-      </section>
+        </article>
 
-      <section class="arcade-section pixel-box" id="game" aria-labelledby="game-heading">
-        <div class="section-head">
-          <div>
-            <h2 id="game-heading">${escapeHtml(t.gameTitle)}</h2>
-            <p class="section-sub">${escapeHtml(t.gameSubtitle)}</p>
-          </div>
-          <span class="pixel-badge badge-amber">60 FPS CANVAS</span>
+        <div class="pixel-card about-section-card">
+          <h3 class="card-heading">${escapeHtml(t.skillTitle)}</h3>
+          <div class="skill-chips">${renderSkillChips(skills, safeLang)}</div>
         </div>
 
-        <div class="arcade-layout">
-          <div class="cabinet-wrap">
-            <div class="hud-bar" aria-live="polite">
-              <div class="hud-stat"><span>${escapeHtml(t.scoreLabel)}</span><strong id="hud-score">0</strong></div>
-              <div class="hud-stat"><span>${escapeHtml(t.waveLabel)}</span><strong id="hud-wave">1</strong></div>
-              <div class="hud-stat"><span>${escapeHtml(t.comboLabel)}</span><strong id="hud-combo">x1</strong></div>
-              <div class="hud-stat"><span>${escapeHtml(t.livesLabel)}</span><strong id="hud-lives">♥♥♥</strong></div>
-            </div>
-
-            <div class="canvas-stage">
-              <canvas id="packet-hero-canvas" width="640" height="400" aria-label="${escapeHtml(t.gameTitle)}"></canvas>
-              <div class="game-overlay" id="game-overlay">
-                <div class="overlay-card" id="overlay-idle">
-                  <div class="sprite-legend">
-                    <span class="legend-bad">SQLi / DDoS / Zero-Day = BLAST</span>
-                    <span class="legend-good">200 OK / PR / ☕ = PASS / CATCH</span>
-                  </div>
-                  <button type="button" class="pixel-btn btn-primary btn-lg" id="btn-start-game">${escapeHtml(t.startBtn)}</button>
-                </div>
-
-                <div class="overlay-card hidden" id="overlay-gameover">
-                  <h3 id="gameover-title">${escapeHtml(t.gameOverTitle)}</h3>
-                  <p class="final-score-line">${escapeHtml(t.finalScoreLabel)}: <strong id="final-score-val">0</strong></p>
-                  <form id="score-form" class="score-form">
-                    <input type="text" id="player-name-input" maxlength="20" placeholder="${escapeHtml(t.namePlaceholder)}" autocomplete="nickname" />
-                    <label class="anon-check">
-                      <input type="checkbox" id="anon-checkbox" />
-                      <span>${escapeHtml(t.anonLabel)}</span>
-                    </label>
-                    <p class="form-msg" id="score-form-msg" role="status"></p>
-                    <div class="overlay-actions">
-                      <button type="submit" class="pixel-btn btn-primary" id="btn-submit-score">${escapeHtml(t.submitScoreBtn)}</button>
-                      <button type="button" class="pixel-btn btn-secondary" id="btn-play-again">${escapeHtml(t.playAgainBtn)}</button>
-                    </div>
-                  </form>
-                </div>
-              </div>
-            </div>
-
-            <div class="touch-controls">
-              <button type="button" class="pixel-btn touch-pad" id="touch-left" aria-label="Move Left">◀</button>
-              <span class="controls-hint">${escapeHtml(t.controlsHint)}</span>
-              <button type="button" class="pixel-btn touch-pad" id="touch-right" aria-label="Move Right">▶</button>
-            </div>
+        <div class="pixel-card about-section-card">
+          <h3 class="card-heading">${escapeHtml(t.expTitle)}</h3>
+          <div class="timeline-list">
+            ${renderTimelineItems(experiences, safeLang)}
           </div>
-
-          <aside class="leaderboard-panel">
-            <div class="lb-head">
-              <h3>${escapeHtml(t.leaderboardTitle)}</h3>
-              <button type="button" class="pixel-btn btn-mini" id="btn-refresh-lb" aria-label="Refresh">↻</button>
-            </div>
-            <ol class="leaderboard-list" id="leaderboard-list">
-              ${initialLeaderboardHtml || '<li class="lb-empty">---</li>'}
-            </ol>
-          </aside>
         </div>
-      </section>
 
-      <section class="resume-section pixel-box" id="resume" aria-labelledby="resume-heading">
-        <div class="section-head">
-          <h2 id="resume-heading">${escapeHtml(t.resumeTitle)}</h2>
-        </div>
-        <div class="resume-grid">
-          <div class="resume-col">
-            <h3 class="col-title">${escapeHtml(t.expTitle)}</h3>
-            <div class="timeline-list">
-              ${experiences
-                .map(
-                  (item) => `
-                <article class="pixel-card timeline-item">
-                  <div class="item-top">
-                    <h4>${escapeHtml(pickField(item, 'title', safeLang))}</h4>
-                    <span class="period-tag">${escapeHtml(item.period_label || '')}</span>
-                  </div>
-                  <p class="item-sub">${escapeHtml(pickField(item, 'subtitle', safeLang))}</p>
-                  <p class="item-body">${escapeHtml(pickField(item, 'body', safeLang))}</p>
-                </article>`
-                )
-                .join('')}
-            </div>
-          </div>
-
-          <div class="resume-col">
-            <h3 class="col-title">${escapeHtml(t.eduTitle)}</h3>
-            <div class="timeline-list">
-              ${educations
-                .map(
-                  (item) => `
-                <article class="pixel-card timeline-item">
-                  <div class="item-top">
-                    <h4>${escapeHtml(pickField(item, 'title', safeLang))}</h4>
-                    <span class="period-tag">${escapeHtml(item.period_label || '')}</span>
-                  </div>
-                  <p class="item-sub">${escapeHtml(pickField(item, 'subtitle', safeLang))}</p>
-                  <p class="item-body">${escapeHtml(pickField(item, 'body', safeLang))}</p>
-                </article>`
-                )
-                .join('')}
-            </div>
-
-            <h3 class="col-title mt-gap">${escapeHtml(t.skillTitle)}</h3>
-            <div class="skills-list">
-              ${skills
-                .map(
-                  (item) => `
-                <article class="pixel-card skill-card">
-                  <h4>${escapeHtml(pickField(item, 'title', safeLang))}</h4>
-                  <p class="item-sub">${escapeHtml(pickField(item, 'subtitle', safeLang))}</p>
-                  <p class="item-body">${escapeHtml(pickField(item, 'body', safeLang))}</p>
-                </article>`
-                )
-                .join('')}
-            </div>
+        <div class="pixel-card about-section-card">
+          <h3 class="card-heading">${escapeHtml(t.eduTitle)}</h3>
+          <div class="timeline-list">
+            ${renderTimelineItems(educations, safeLang)}
           </div>
         </div>
       </section>
 
-      <section class="projects-section pixel-box" id="projects" aria-labelledby="projects-heading">
-        <div class="section-head">
-          <h2 id="projects-heading">${escapeHtml(t.projectsTitle)}</h2>
-        </div>
-        <div class="projects-grid">
+      <section id="view-projects" class="view" aria-labelledby="projects-heading">
+        <h2 id="projects-heading" class="section-label">${escapeHtml(t.projectsTitle)}</h2>
+        <div class="projects-list">
           ${projects
             .map((p) => {
               const stack = (p.tech_stack_list || [])
@@ -408,7 +416,7 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
               <article class="pixel-card project-card">
                 <div class="project-top">
                   <h3><a href="/${safeLang}/projects/${encodeURIComponent(p.slug)}">${escapeHtml(pickField(p, 'title', safeLang))}</a></h3>
-                  ${p.is_featured ? '<span class="pixel-badge badge-amber">★</span>' : ''}
+                  ${p.is_featured ? '<span class="pixel-badge badge-mint">★</span>' : ''}
                 </div>
                 <p class="item-body">${escapeHtml(pickField(p, 'summary', safeLang))}</p>
                 <div class="tech-row">${stack}</div>
@@ -423,13 +431,8 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
         </div>
       </section>
 
-      <section class="connect-section pixel-box" id="connect" aria-labelledby="connect-heading">
-        <div class="section-head">
-          <div>
-            <h2 id="connect-heading">${escapeHtml(t.connectTitle)}</h2>
-            <p class="section-sub">${escapeHtml(t.connectNote)}</p>
-          </div>
-        </div>
+      <section id="view-connect" class="view" aria-labelledby="connect-heading">
+        <h2 id="connect-heading" class="connect-kicker">${escapeHtml(t.selectChannel)}</h2>
         <div class="connect-grid">
           ${links
             .map((l) => {
@@ -443,11 +446,59 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
                 <span class="connect-icon">${renderLinkIcon(l.icon_key)}</span>
                 <span class="connect-meta">
                   <strong>${escapeHtml(pickField(l, 'label', safeLang))}</strong>
-                  <small>${escapeHtml(l.platform)}</small>
+                  <small>${escapeHtml(String(l.platform || '').toUpperCase())}</small>
                 </span>
               </a>`;
             })
             .join('')}
+        </div>
+      </section>
+
+      <section id="view-game" class="view" aria-labelledby="game-heading">
+        <div id="game-play-pane" class="game-pane">
+          <div class="game-hud" aria-live="polite">
+            <div class="hud-score" id="hud-score">${escapeHtml(t.scoreLabel)}: 0</div>
+            <div class="hud-lives" id="hud-lives" aria-label="${escapeHtml(t.livesLabel)}">♥♥♥</div>
+          </div>
+
+          <div class="canvas-stage">
+            <canvas id="bug-ninja-canvas" width="420" height="580" aria-label="${escapeHtml(t.gameTitle)}"></canvas>
+            <div class="game-overlay" id="game-start-overlay">
+              <div class="overlay-card">
+                <h2 id="game-heading" class="game-title">${escapeHtml(t.gameTitle)}</h2>
+                <p class="game-subtitle">${escapeHtml(t.gameSubtitle)}</p>
+                <button type="button" class="pixel-btn btn-mint btn-lg" id="btn-start-game">${escapeHtml(t.startBtn)}</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="game-over-pane" class="game-pane hidden">
+          <div class="pixel-card gameover-card">
+            <h3 class="gameover-title">${escapeHtml(t.gameOverTitle)}</h3>
+            <p class="final-score-line">${escapeHtml(t.finalScoreLabel)}: <strong id="final-score-val">0</strong></p>
+            <form id="score-form" class="score-form">
+              <input type="text" id="player-name-input" maxlength="20" placeholder="${escapeHtml(t.namePlaceholder)}" autocomplete="off" />
+              <label class="anon-check">
+                <input type="checkbox" id="anon-checkbox" />
+                <span>${escapeHtml(t.anonLabel)}</span>
+              </label>
+              <p class="form-msg" id="score-form-msg" role="status"></p>
+              <div class="gameover-actions">
+                <button type="submit" class="pixel-btn btn-mint" id="btn-submit-score">${escapeHtml(t.submitScoreBtn)}</button>
+                <button type="button" class="pixel-btn btn-secondary" id="btn-play-again">${escapeHtml(t.playAgainBtn)}</button>
+              </div>
+            </form>
+          </div>
+
+          <aside class="pixel-card leaderboard-panel">
+            <div class="lb-head">
+              <h3>${escapeHtml(t.leaderboardTitle)}</h3>
+            </div>
+            <ol class="leaderboard-list" id="leaderboard-list">
+              ${initialLeaderboardHtml || '<li class="lb-empty">---</li>'}
+            </ol>
+          </aside>
         </div>
       </section>
     `;
@@ -456,11 +507,11 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
 <html lang="${safeLang}" dir="${dir}" data-theme="${escapeHtml(activeTheme)}">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>${escapeHtml(pageTitle)}</title>
   <meta name="description" content="${escapeHtml(pageDesc)}" />
   <meta name="keywords" content="${escapeHtml(keywords)}" />
-  <meta name="theme-color" content="#0D1117" />
+  <meta name="theme-color" content="#0D111A" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
   <link rel="alternate" hreflang="fa" href="${escapeHtml(faAltUrl)}" />
@@ -476,57 +527,17 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
   <meta name="twitter:title" content="${escapeHtml(pageTitle)}" />
   <meta name="twitter:description" content="${escapeHtml(pageDesc)}" />
   <meta name="twitter:image" content="${escapeHtml(ogImageUrl)}" />
+  <link rel="preload" href="/fonts/unixel.woff2" as="font" type="font/woff2" crossorigin />${
+    safeLang === 'en' ? '\n  <link rel="preload" href="/fonts/silkscreen.woff2" as="font" type="font/woff2" crossorigin />' : ''
+  }
   <link rel="stylesheet" href="/css/main.css" />
-  <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
+  <script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>
 </head>
 <body data-lang="${safeLang}" data-default-theme="${escapeHtml(activeTheme)}">
-  <header class="site-header">
-    <div class="container header-inner">
-      <a class="brand" href="/${safeLang}/">
-        ${renderPixelBrandSvg()}
-        <span class="brand-text">${escapeHtml(ownerName)}</span>
-      </a>
-      <nav class="main-nav" aria-label="Primary">
-        <a href="/${safeLang}/#game">${escapeHtml(t.navGame)}</a>
-        <a href="/${safeLang}/#resume">${escapeHtml(t.navResume)}</a>
-        <a href="/${safeLang}/#projects">${escapeHtml(t.navProjects)}</a>
-        <a href="/${safeLang}/#connect">${escapeHtml(t.navConnect)}</a>
-      </nav>
-      <div class="header-tools">
-        <button type="button" class="pixel-btn btn-mini" id="theme-toggle-btn" title="${escapeHtml(t.themeLabel)}">◈</button>
-        <button type="button" class="pixel-btn btn-mini cmd-btn" id="cmd-open-btn">${escapeHtml(t.cmdHint)}</button>
-        <a class="pixel-btn btn-mini lang-btn" href="${escapeHtml(switchHref)}" hreflang="${otherLang}" aria-label="${escapeHtml(t.langSwitchLabel)}">${escapeHtml(t.langSwitch)}</a>
-      </div>
-    </div>
-  </header>
-
-  <main class="container page-main">
+  <main class="app-shell">
+    ${topBarHtml}
     ${mainContent}
   </main>
-
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <span>© ${new Date().getFullYear()} ${escapeHtml(ownerName)}</span>
-      <a class="fork-link" href="${escapeHtml(SITE_CONFIG.repoUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t.forkCta)}</a>
-    </div>
-  </footer>
-
-  <dialog id="cmd-modal" class="pixel-dialog" aria-label="${escapeHtml(t.cmdTitle)}">
-    <div class="dialog-head">
-      <strong>${escapeHtml(t.cmdTitle)}</strong>
-      <button type="button" class="pixel-btn btn-mini" id="cmd-close-btn">✕</button>
-    </div>
-    <input type="search" id="cmd-search" placeholder="${escapeHtml(t.cmdPlaceholder)}" autocomplete="off" />
-    <ul class="cmd-list" id="cmd-list">
-      <li><button type="button" data-action="nav" data-target="/${safeLang}/#game">${escapeHtml(t.navGame)}</button></li>
-      <li><button type="button" data-action="nav" data-target="/${safeLang}/#resume">${escapeHtml(t.navResume)}</button></li>
-      <li><button type="button" data-action="nav" data-target="/${safeLang}/#projects">${escapeHtml(t.navProjects)}</button></li>
-      <li><button type="button" data-action="nav" data-target="/${safeLang}/#connect">${escapeHtml(t.navConnect)}</button></li>
-      <li><button type="button" data-action="theme">${escapeHtml(t.themeLabel)}: Cyber / Retro-GB / Paper</button></li>
-      <li><button type="button" data-action="lang" data-target="${escapeHtml(switchHref)}">${escapeHtml(t.langSwitchLabel)}</button></li>
-      <li><button type="button" data-action="print">${escapeHtml(t.printCta)}</button></li>
-    </ul>
-  </dialog>
 
   <script type="module" src="/js/app.js"></script>
 </body>
@@ -536,10 +547,10 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
 function renderProjectDetailMain({ selectedProject, isProjectNotFound, safeLang, t }) {
   if (isProjectNotFound || !selectedProject) {
     return `
-      <section class="pixel-box project-detail">
+      <section class="pixel-card project-detail">
         <h1>${escapeHtml(t.notFoundTitle)}</h1>
         <p class="item-body">${escapeHtml(t.notFoundBody)}</p>
-        <a class="pixel-btn btn-primary" href="/${safeLang}/">${escapeHtml(t.backHome)}</a>
+        <a class="pixel-btn btn-mint" href="/${safeLang}/">${escapeHtml(t.backHome)}</a>
       </section>`;
   }
 
@@ -550,18 +561,15 @@ function renderProjectDetailMain({ selectedProject, isProjectNotFound, safeLang,
   const live = sanitizeUrl(selectedProject.live_url);
 
   return `
-    <article class="pixel-box project-detail">
-      <div class="detail-nav">
-        <a class="pixel-btn btn-mini" href="/${safeLang}/#projects">← ${escapeHtml(t.backHome)}</a>
-      </div>
+    <article class="pixel-card project-detail">
       <h1>${escapeHtml(pickField(selectedProject, 'title', safeLang))}</h1>
-      <p class="hero-headline">${escapeHtml(pickField(selectedProject, 'summary', safeLang))}</p>
+      <p class="about-headline">${escapeHtml(pickField(selectedProject, 'summary', safeLang))}</p>
       <div class="tech-row">${stack}</div>
       <div class="detail-body">
         <p>${escapeHtml(pickField(selectedProject, 'description', safeLang))}</p>
       </div>
-      <div class="hero-actions">
-        ${repo ? `<a class="pixel-btn btn-primary" href="${escapeHtml(repo)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t.repoLink)}</a>` : ''}
+      <div class="project-links">
+        ${repo ? `<a class="pixel-btn btn-mint" href="${escapeHtml(repo)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t.repoLink)}</a>` : ''}
         ${live ? `<a class="pixel-btn btn-secondary" href="${escapeHtml(live)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t.liveLink)}</a>` : ''}
       </div>
     </article>`;

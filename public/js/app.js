@@ -1,86 +1,9 @@
-import { PacketHeroGame } from './games/packet-hero.js';
+import { BugNinjaGame } from './games/bug-ninja.js';
 
-const THEMES = ['cyber', 'retro-gb', 'paper-crt'];
+const VIEWS = ['home', 'about', 'projects', 'game', 'connect'];
 
 async function init() {
   const lang = document.body.dataset.lang === 'en' ? 'en' : 'fa';
-
-  // 1. Theme Persistence & Cycling
-  const savedTheme = localStorage.getItem('ph_theme');
-  if (savedTheme && THEMES.includes(savedTheme)) {
-    document.documentElement.setAttribute('data-theme', savedTheme);
-  }
-
-  const cycleTheme = () => {
-    const current = document.documentElement.getAttribute('data-theme') || 'cyber';
-    const next = THEMES[(THEMES.indexOf(current) + 1) % THEMES.length];
-    document.documentElement.setAttribute('data-theme', next);
-    localStorage.setItem('ph_theme', next);
-  };
-
-  document.getElementById('theme-toggle-btn')?.addEventListener('click', cycleTheme);
-
-  // 2. Print / Save PDF Resume
-  document.getElementById('print-cv-btn')?.addEventListener('click', () => window.print());
-
-  // 3. Command Palette (Ctrl+K / Cmd+K)
-  const cmdModal = document.getElementById('cmd-modal');
-  const cmdSearch = document.getElementById('cmd-search');
-  const cmdList = document.getElementById('cmd-list');
-  const openCmd = () => {
-    if (!cmdModal) return;
-    cmdModal.showModal();
-    if (cmdSearch) {
-      cmdSearch.value = '';
-      cmdSearch.focus();
-    }
-  };
-  document.getElementById('cmd-open-btn')?.addEventListener('click', openCmd);
-  document.getElementById('cmd-close-btn')?.addEventListener('click', () => cmdModal?.close());
-  window.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-      e.preventDefault();
-      if (cmdModal?.open) cmdModal.close();
-      else openCmd();
-    }
-  });
-
-  cmdSearch?.addEventListener('input', () => {
-    const q = cmdSearch.value.trim().toLowerCase();
-    for (const li of cmdList?.querySelectorAll('li') || []) {
-      li.classList.toggle('hidden', q && !li.textContent.toLowerCase().includes(q));
-    }
-  });
-
-  cmdList?.addEventListener('click', (e) => {
-    const btn = e.target.closest('button');
-    if (!btn) return;
-    const action = btn.dataset.action;
-    cmdModal?.close();
-    if (action === 'nav' || action === 'lang') {
-      window.location.href = btn.dataset.target;
-    } else if (action === 'theme') {
-      cycleTheme();
-    } else if (action === 'print') {
-      window.print();
-    }
-  });
-
-  // 4. Non-blocking Visit Tracking
-  try {
-    const payload = JSON.stringify({ path: window.location.pathname, lang });
-    if (navigator.sendBeacon) {
-      navigator.sendBeacon('/api/visits', new Blob([payload], { type: 'application/json' }));
-    } else {
-      fetch('/api/visits', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(() => {});
-    }
-  } catch {
-    // Ignore telemetry errors
-  }
-
-  // 5. Boot Packet Hero Game (only on home page with Canvas)
-  const canvas = document.getElementById('packet-hero-canvas');
-  if (!canvas) return;
 
   let i18n = {};
   try {
@@ -90,19 +13,130 @@ async function init() {
     i18n = {};
   }
 
+  const defaultTitles =
+    lang === 'fa'
+      ? {
+          home: '',
+          about: 'درباره من',
+          projects: 'پروژه‌ها',
+          game: 'باگ نینجا',
+          connect: 'ارتباط'
+        }
+      : {
+          home: '',
+          about: 'ABOUT ME',
+          projects: 'PROJECTS',
+          game: 'BUG NINJA',
+          connect: "LET'S CONNECT"
+        };
+
+  const getViewTitle = (view) => {
+    const key = `title${view.charAt(0).toUpperCase()}${view.slice(1)}`;
+    return i18n[key] ?? defaultTitles[view] ?? '';
+  };
+
+  // 1. 6-Screen View Switching
+  const viewEls = {};
+  for (const name of VIEWS) {
+    const el = document.getElementById(`view-${name}`);
+    if (el) viewEls[name] = el;
+  }
+
+  const topBar = document.getElementById('top-bar') || document.querySelector('.top-bar');
+  const btnBack = document.getElementById('btn-back');
+  const topTitle = document.getElementById('top-title');
+  let game = null;
+
+  const showView = (name, { syncHash = true } = {}) => {
+    const target = viewEls[name] ? name : 'home';
+    if (!viewEls[target]) return;
+
+    if (target !== 'game' && game?.state === 'playing') {
+      game.pause();
+    }
+
+    for (const v of VIEWS) {
+      viewEls[v]?.classList.toggle('active', v === target);
+    }
+
+    const isHome = target === 'home';
+    topBar?.classList.toggle('is-home', isHome);
+    if (topTitle) topTitle.textContent = isHome ? '' : getViewTitle(target);
+
+    if (syncHash) {
+      const nextUrl = isHome
+        ? `${window.location.pathname}${window.location.search}`
+        : `${window.location.pathname}${window.location.search}#${target}`;
+      history.replaceState(null, '', nextUrl);
+    }
+    window.scrollTo(0, 0);
+  };
+
+  if (viewEls.home) {
+    document.body.classList.add('js-views-ready');
+
+    for (const trigger of document.querySelectorAll('[data-view]')) {
+      trigger.addEventListener('click', (e) => {
+        const target = trigger.dataset.view;
+        if (target && viewEls[target]) {
+          e.preventDefault();
+          showView(target);
+        }
+      });
+    }
+
+    btnBack?.addEventListener('click', (e) => {
+      e.preventDefault();
+      showView('home');
+    });
+
+    const initialHash = window.location.hash.replace('#', '');
+    showView(viewEls[initialHash] ? initialHash : 'home', { syncHash: false });
+
+    window.addEventListener('hashchange', () => {
+      const next = window.location.hash.replace('#', '');
+      showView(viewEls[next] ? next : 'home', { syncHash: false });
+    });
+  }
+
+  // 2. Print / Save PDF Resume
+  document.getElementById('print-cv-btn')?.addEventListener('click', () => window.print());
+
+  // 3. Non-blocking Visit Tracking
+  try {
+    const payload = JSON.stringify({ path: window.location.pathname, lang });
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon('/api/visits', new Blob([payload], { type: 'application/json' }));
+    } else {
+      fetch('/api/visits', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+        keepalive: true
+      }).catch(() => {});
+    }
+  } catch {
+    // Ignore telemetry errors
+  }
+
+  // 4. Boot Bug Ninja Game
+  const canvas = document.getElementById('bug-ninja-canvas');
+  if (!canvas) return;
+
+  const playPane = document.getElementById('game-play-pane');
+  const overPane = document.getElementById('game-over-pane');
+  const startOverlay = document.getElementById('game-start-overlay');
   const hudScore = document.getElementById('hud-score');
-  const hudWave = document.getElementById('hud-wave');
-  const hudCombo = document.getElementById('hud-combo');
   const hudLives = document.getElementById('hud-lives');
-  const overlay = document.getElementById('game-overlay');
-  const idleCard = document.getElementById('overlay-idle');
-  const gameOverCard = document.getElementById('overlay-gameover');
   const finalScoreVal = document.getElementById('final-score-val');
   const scoreForm = document.getElementById('score-form');
   const nameInput = document.getElementById('player-name-input');
   const anonCheck = document.getElementById('anon-checkbox');
   const formMsg = document.getElementById('score-form-msg');
   const lbList = document.getElementById('leaderboard-list');
+
+  const scoreHasPrefix = Boolean(hudScore?.textContent?.includes(':'));
+  const scorePrefix = i18n.scorePrefix || (lang === 'fa' ? 'امتیاز: ' : 'SCORE: ');
 
   let lastRun = null;
 
@@ -117,79 +151,47 @@ async function init() {
       const li = document.createElement('li');
       const rank = document.createElement('span');
       rank.className = 'lb-rank';
-      rank.textContent = `#${idx + 1}`;
+      rank.textContent = String(idx + 1).padStart(2, '0');
       const name = document.createElement('span');
       name.className = 'lb-name';
       name.textContent = s.player_name;
-      const meta = document.createElement('span');
-      meta.className = 'lb-meta';
-      meta.textContent = `W${s.wave_reached || 1}`;
       const sc = document.createElement('strong');
       sc.className = 'lb-score';
       sc.textContent = String(s.score);
-      li.append(rank, name, meta, sc);
+      li.append(rank, name, sc);
       lbList.appendChild(li);
     });
   };
 
-  const refreshLeaderboard = async () => {
-    try {
-      const res = await fetch('/api/scores?limit=10');
-      if (res.ok) {
-        const data = await res.json();
-        renderLeaderboard(data.scores);
-      }
-    } catch {
-      // Keep SSR leaderboard on failure
-    }
-  };
-
-  document.getElementById('btn-refresh-lb')?.addEventListener('click', refreshLeaderboard);
-
-  const game = new PacketHeroGame({
+  game = new BugNinjaGame({
     canvas,
     i18n,
-    onHudUpdate: ({ score, wave, lives, combo }) => {
-      if (hudScore) hudScore.textContent = String(score);
-      if (hudWave) hudWave.textContent = String(wave);
-      if (hudCombo) hudCombo.textContent = `x${combo}`;
-      if (hudLives) hudLives.textContent = '♥'.repeat(Math.max(0, lives)) || '0';
+    onHudUpdate: ({ score, lives }) => {
+      if (hudScore) {
+        hudScore.textContent = scoreHasPrefix ? `${scorePrefix}${score}` : String(score);
+      }
+      if (hudLives) {
+        hudLives.textContent = '♥'.repeat(Math.max(0, lives)) || '0';
+      }
     },
     onGameOver: (runData) => {
       lastRun = runData;
       if (finalScoreVal) finalScoreVal.textContent = String(runData.score);
       if (formMsg) formMsg.textContent = '';
-      idleCard?.classList.add('hidden');
-      gameOverCard?.classList.remove('hidden');
-      overlay?.classList.remove('hidden');
+      playPane?.classList.add('hidden');
+      overPane?.classList.remove('hidden');
     }
   });
 
   const startPlay = () => {
-    overlay?.classList.add('hidden');
-    idleCard?.classList.add('hidden');
-    gameOverCard?.classList.add('hidden');
+    overPane?.classList.add('hidden');
+    playPane?.classList.remove('hidden');
+    startOverlay?.classList.add('hidden');
     game.start();
   };
 
   document.getElementById('btn-start-game')?.addEventListener('click', startPlay);
   document.getElementById('btn-play-again')?.addEventListener('click', startPlay);
-
-  // Touch Left / Right Hold Buttons
-  const bindTouchPad = (id, dir) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      game.setTouchDirection(dir, true);
-    });
-    const release = () => game.setTouchDirection(dir, false);
-    el.addEventListener('pointerup', release);
-    el.addEventListener('pointerleave', release);
-    el.addEventListener('pointercancel', release);
-  };
-  bindTouchPad('touch-left', 'left');
-  bindTouchPad('touch-right', 'right');
 
   anonCheck?.addEventListener('change', () => {
     if (nameInput) nameInput.disabled = anonCheck.checked;
@@ -212,6 +214,7 @@ async function init() {
           score: lastRun.score,
           wave: lastRun.wave,
           threatsBlocked: lastRun.threatsBlocked,
+          bugsSliced: lastRun.bugsSliced,
           maxCombo: lastRun.maxCombo,
           playerName: nameInput?.value || '',
           isAnonymous: Boolean(anonCheck?.checked),

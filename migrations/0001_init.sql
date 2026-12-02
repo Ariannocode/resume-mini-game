@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS users (
     password_salt TEXT NOT NULL,
     totp_secret TEXT NOT NULL,
     is_active INTEGER NOT NULL DEFAULT 1,
+    last_totp_step INTEGER NOT NULL DEFAULT -1,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     last_login_at TEXT
 );

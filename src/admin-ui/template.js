@@ -1,90 +1,182 @@
 import { escapeHtml } from '../config/security.js';
 
+function renderPadlockSvg() {
+  return `<svg width="40" height="40" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true" style="display:block;margin:0 auto 12px;">
+    <rect x="5" y="1" width="6" height="2" fill="#76E4F7"/>
+    <rect x="4" y="3" width="2" height="4" fill="#76E4F7"/>
+    <rect x="10" y="3" width="2" height="4" fill="#76E4F7"/>
+    <rect x="2" y="7" width="12" height="8" fill="#171C28" stroke="#76E4F7" stroke-width="2"/>
+    <rect x="7" y="9" width="2" height="2" fill="#68F2A5"/>
+    <rect x="7" y="11" width="2" height="2" fill="#68F2A5"/>
+  </svg>`;
+}
+
 export function renderAdminHtml({ authenticated, username = '' }) {
   return `<!DOCTYPE html>
 <html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Admin Console // Packet Hero</title>
+  <title>ADMIN LOGIN // Bug Ninja</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <style>
     :root {
-      --bg: #0d1117; --panel: #161e2e; --inset: #090d14;
-      --border: #2e3d59; --hi: #4b638e; --ink: #ebf1f8; --dim: #8d9db6;
-      --cyan: #2ee6d6; --amber: #ffb020; --green: #34d399; --red: #ff4d6d;
+      --bg: #0D111A; --surface: #171C28; --inset: #0D111A;
+      --border: #2A3244; --mint: #68F2A5; --cyan: #76E4F7;
+      --ink: #F3F6FA; --dim: #8D9DB6; --red: #F05252; --amber: #FCD34D;
     }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Consolas", "Segoe UI", monospace; line-height: 1.5; }
-    .wrap { width: min(1060px, 100% - 24px); margin: 20px auto; }
-    .box { background: var(--panel); border: 2px solid var(--border); box-shadow: 4px 4px 0 #05080d; padding: 16px; margin-bottom: 16px; }
+    * { box-sizing: border-box; border-radius: 0; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px);
+      background-size: 16px 16px;
+      color: var(--ink);
+      font-family: "Consolas", "Courier New", monospace;
+      line-height: 1.5;
+    }
+    .wrap {
+      width: min(1040px, 100%);
+      margin: 0 auto;
+      padding-block: max(16px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-bottom));
+      padding-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right));
+    }
+    .login-shell {
+      width: min(460px, 100%);
+      margin: 0 auto;
+      padding-block: max(20px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-bottom));
+      padding-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right));
+    }
+    .box {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      box-shadow: 4px 4px 0 #05080f, inset 0 0 0 2px #1e2536;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .box-mint {
+      border-color: var(--mint);
+      box-shadow: 6px 6px 0 #05080f, 0 0 0 2px #0D111A, 0 0 0 4px rgba(104, 242, 165, 0.25);
+    }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .btn { padding: 8px 14px; border: 2px solid var(--hi); background: var(--inset); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; box-shadow: 2px 2px 0 #05080d; }
-    .btn-primary { background: var(--amber); color: #111; border-color: var(--ink); }
+    .grid-2 > * { min-width: 0; }
+    .btn {
+      display: inline-block;
+      text-decoration: none;
+      padding: 9px 14px;
+      border: 2px solid var(--border);
+      background: var(--inset);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      box-shadow: 3px 3px 0 #05080f;
+    }
+    .btn:hover { border-color: var(--cyan); color: var(--cyan); }
+    .btn-primary { background: var(--mint); color: #0D111A; border-color: var(--mint); width: 100%; font-size: 0.95rem; padding: 12px; }
+    .btn-primary:hover { background: #85f7b8; color: #0D111A; border-color: #85f7b8; }
+    .btn-save { background: var(--mint); color: #0D111A; border-color: var(--mint); }
+    .btn-save:hover { background: #85f7b8; color: #0D111A; border-color: #85f7b8; }
     .btn-danger { border-color: var(--red); color: var(--red); }
-    .btn-tab.active { background: var(--cyan); color: #071018; border-color: var(--ink); }
-    input, textarea, select { width: 100%; padding: 8px; background: var(--inset); color: var(--ink); border: 2px solid var(--border); font: inherit; }
-    label { display: block; font-size: 0.8rem; color: var(--dim); margin-bottom: 4px; }
-    .field { margin-bottom: 10px; }
-    .msg { color: var(--amber); min-height: 1.3em; font-size: 0.85rem; }
+    .btn-danger:hover { background: var(--red); color: #0D111A; border-color: var(--red); }
+    .btn-tab.active { background: var(--mint); color: #0D111A; border-color: var(--mint); }
+    input, textarea, select {
+      width: 100%;
+      padding: 10px;
+      background: var(--inset);
+      color: var(--ink);
+      border: 2px solid var(--border);
+      font: inherit;
+      font-size: 0.9rem;
+    }
+    input:focus, textarea:focus, select:focus { outline: none; border-color: var(--cyan); }
+    label { display: block; font-size: 0.75rem; color: var(--cyan); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 5px; }
+    .field { margin-bottom: 12px; }
+    .msg { color: var(--amber); min-height: 1.3em; font-size: 0.85rem; margin: 10px 0 0; }
     .hidden { display: none !important; }
+    .login-title { text-align: center; margin: 0 0 18px; font-size: 1.25rem; letter-spacing: 0.12em; color: var(--ink); }
+    .restricted-foot { text-align: center; margin-top: 16px; padding-top: 12px; border-top: 2px solid var(--border); color: var(--dim); font-size: 0.75rem; letter-spacing: 0.14em; }
+    .table-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
     table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
     th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    th { color: var(--cyan); }
+    th { color: var(--cyan); text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.06em; white-space: nowrap; }
     .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
     .stat-card { background: var(--inset); border: 2px solid var(--border); padding: 12px; }
-    .stat-card strong { display: block; font-size: 1.4rem; color: var(--green); }
+    .stat-card span { font-size: 0.75rem; color: var(--dim); text-transform: uppercase; }
+    .stat-card strong { display: block; font-size: 1.4rem; color: var(--mint); margin-top: 4px; }
     @media (max-width: 720px) { .grid-2 { grid-template-columns: 1fr; } }
+    @media (max-width: 480px) {
+      .box { padding: 14px; }
+      .btn { padding: 8px 10px; font-size: 0.8rem; }
+      #tab-bar { gap: 8px; }
+      #tab-bar .btn-tab { flex: 1 1 calc(50% - 8px); text-align: center; }
+      .stats-grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
+  ${
+    !authenticated
+      ? `
+  <div class="login-shell">
+    <div style="margin-bottom:16px;">
+      <a class="btn" href="/">&lt; BACK</a>
+    </div>
+    <div class="box box-mint">
+      ${renderPadlockSvg()}
+      <h1 class="login-title">ADMIN LOGIN</h1>
+      <form id="login-form">
+        <div class="field">
+          <label for="login-user">USERNAME</label>
+          <input id="login-user" value="admin" required autocomplete="username" />
+        </div>
+        <div class="field">
+          <label for="login-pass">PASSWORD</label>
+          <input id="login-pass" type="password" required autocomplete="current-password" />
+        </div>
+        <div class="field">
+          <label for="totp-code">6-DIGIT TOTP</label>
+          <input id="totp-code" inputmode="numeric" maxlength="7" placeholder="000 000" autocomplete="one-time-code" />
+        </div>
+        <button class="btn btn-primary" type="submit">AUTHENTICATE</button>
+      </form>
+      <p class="msg" id="auth-msg" role="status"></p>
+      <div class="restricted-foot">RESTRICTED ACCESS</div>
+    </div>
+  </div>`
+      : `
   <div class="wrap">
-    <div class="box row">
+    <div class="box box-mint row">
       <div>
-        <strong style="color:var(--amber)">[HIDDEN ADMIN CONSOLE]</strong>
-        <span style="color:var(--dim)">// Packet Hero Portfolio</span>
+        <strong style="color:var(--mint)">[ADMIN CONSOLE]</strong>
+        <span style="color:var(--cyan)">// BUG NINJA PORTFOLIO</span>
       </div>
       <div class="row">
-        <a class="btn" href="/" target="_blank">View Public Site</a>
-        ${
-          authenticated
-            ? `<span style="color:var(--green)">Operator: ${escapeHtml(username)}</span>
-               <button class="btn btn-danger" id="btn-logout">Logout</button>`
-            : ''
-        }
+        <a class="btn" href="/" target="_blank" rel="noopener noreferrer">&lt; PUBLIC SITE</a>
+        <span style="color:var(--mint)">OPERATOR: ${escapeHtml(username)}</span>
+        <button class="btn btn-danger" id="btn-logout">LOGOUT</button>
       </div>
     </div>
 
-    ${
-      !authenticated
-        ? `
-    <div class="box" style="max-width:440px;margin:40px auto;">
-      <h2 style="margin-top:0">Two-Factor Authentication</h2>
-      <form id="login-form">
-        <div class="field"><label>Username</label><input id="login-user" required autocomplete="username" /></div>
-        <div class="field"><label>Password</label><input id="login-pass" type="password" required autocomplete="current-password" /></div>
-        <button class="btn btn-primary" type="submit">Verify Password</button>
-      </form>
-      <form id="totp-form" class="hidden" style="margin-top:14px;">
-        <div class="field"><label>6-Digit TOTP Code (Authenticator App)</label><input id="totp-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required /></div>
-        <button class="btn btn-primary" type="submit">Verify TOTP & Enter</button>
-      </form>
-      <p class="msg" id="auth-msg"></p>
-    </div>`
-        : `
     <div class="box row" id="tab-bar">
-      <button class="btn btn-tab active" data-tab="profile">Profile & SEO</button>
-      <button class="btn btn-tab" data-tab="resume">Resume</button>
-      <button class="btn btn-tab" data-tab="projects">Projects</button>
-      <button class="btn btn-tab" data-tab="links">Links</button>
-      <button class="btn btn-tab" data-tab="scores">Leaderboard</button>
-      <button class="btn btn-tab" data-tab="stats">Visits & Audit</button>
+      <button class="btn btn-tab active" data-tab="profile">PROFILE &amp; SEO</button>
+      <button class="btn btn-tab" data-tab="resume">RESUME</button>
+      <button class="btn btn-tab" data-tab="projects">PROJECTS</button>
+      <button class="btn btn-tab" data-tab="links">LINKS</button>
+      <button class="btn btn-tab" data-tab="scores">LEADERBOARD</button>
+      <button class="btn btn-tab" data-tab="stats">VISITS &amp; AUDIT</button>
       <span class="msg" id="global-msg"></span>
     </div>
 
     <section id="tab-profile" class="box tab-pane">
-      <h3>Site Profile & SEO Metadata</h3>
+      <h3>Site Profile &amp; SEO Metadata</h3>
       <form id="profile-form" class="grid-2">
         <div class="field"><label>Display Name (FA)</label><input name="display_name_fa" required /></div>
         <div class="field"><label>Display Name (EN)</label><input name="display_name_en" required /></div>
@@ -99,13 +191,13 @@ export function renderAdminHtml({ authenticated, username = '' }) {
         <div class="field">
           <label>Default Visual Theme</label>
           <select name="active_theme">
-            <option value="cyber">Cyber Rack</option>
+            <option value="cyber">Pixel Dark (Default)</option>
             <option value="retro-gb">Retro GameBoy</option>
             <option value="paper-crt">Paper CRT</option>
           </select>
         </div>
         <div class="field" style="display:flex;align-items:flex-end;">
-          <button class="btn btn-primary" type="submit">Save Profile & Purge Cache</button>
+          <button class="btn btn-save" type="submit">SAVE PROFILE &amp; PURGE CACHE</button>
         </div>
       </form>
     </section>
@@ -127,11 +219,11 @@ export function renderAdminHtml({ authenticated, username = '' }) {
         <div class="field"><label>Body (EN)</label><textarea name="body_en" rows="2"></textarea></div>
         <div class="field"><label>Sort Order</label><input name="sort_order" type="number" value="0" /></div>
         <div class="field row" style="align-items:flex-end;">
-          <button class="btn btn-primary" type="submit">Save Entry</button>
-          <button class="btn" type="button" id="resume-reset">Clear</button>
+          <button class="btn btn-save" type="submit">SAVE ENTRY</button>
+          <button class="btn" type="button" id="resume-reset">CLEAR</button>
         </div>
       </form>
-      <table><thead><tr><th>Type</th><th>Title (EN / FA)</th><th>Period</th><th>Actions</th></tr></thead><tbody id="resume-tbody"></tbody></table>
+      <div class="table-scroll"><table><thead><tr><th>Type</th><th>Title (EN / FA)</th><th>Period</th><th>Actions</th></tr></thead><tbody id="resume-tbody"></tbody></table></div>
     </section>
 
     <section id="tab-projects" class="box tab-pane hidden">
@@ -151,11 +243,11 @@ export function renderAdminHtml({ authenticated, username = '' }) {
         <div class="field"><label>Sort Order</label><input name="sort_order" type="number" value="0" /></div>
         <div class="field row" style="align-items:flex-end;">
           <label><input type="checkbox" name="is_featured" style="width:auto;" /> Featured</label>
-          <button class="btn btn-primary" type="submit">Save Project</button>
-          <button class="btn" type="button" id="project-reset">Clear</button>
+          <button class="btn btn-save" type="submit">SAVE PROJECT</button>
+          <button class="btn" type="button" id="project-reset">CLEAR</button>
         </div>
       </form>
-      <table><thead><tr><th>Slug</th><th>Title</th><th>Featured</th><th>Actions</th></tr></thead><tbody id="project-tbody"></tbody></table>
+      <div class="table-scroll"><table><thead><tr><th>Slug</th><th>Title</th><th>Featured</th><th>Actions</th></tr></thead><tbody id="project-tbody"></tbody></table></div>
     </section>
 
     <section id="tab-links" class="box tab-pane hidden">
@@ -169,28 +261,28 @@ export function renderAdminHtml({ authenticated, username = '' }) {
         <div class="field"><label>URL (https:// or mailto:)</label><input name="url" required /></div>
         <div class="field row" style="align-items:flex-end;">
           <input name="sort_order" type="number" value="0" style="width:90px" />
-          <button class="btn btn-primary" type="submit">Save Link</button>
-          <button class="btn" type="button" id="link-reset">Clear</button>
+          <button class="btn btn-save" type="submit">SAVE LINK</button>
+          <button class="btn" type="button" id="link-reset">CLEAR</button>
         </div>
       </form>
-      <table><thead><tr><th>Platform</th><th>Label</th><th>URL</th><th>Actions</th></tr></thead><tbody id="link-tbody"></tbody></table>
+      <div class="table-scroll"><table><thead><tr><th>Platform</th><th>Label</th><th>URL</th><th>Actions</th></tr></thead><tbody id="link-tbody"></tbody></table></div>
     </section>
 
     <section id="tab-scores" class="box tab-pane hidden">
-      <h3>Packet Hero Leaderboard (View & Spam Moderation Only)</h3>
-      <table><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Wave</th><th>Lang</th><th>Action</th></tr></thead><tbody id="scores-tbody"></tbody></table>
+      <h3>Bug Ninja Leaderboard (View &amp; Spam Moderation Only)</h3>
+      <div class="table-scroll"><table><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Bugs</th><th>Lang</th><th>Action</th></tr></thead><tbody id="scores-tbody"></tbody></table></div>
     </section>
 
     <section id="tab-stats" class="box tab-pane hidden">
-      <h3>Visit Statistics & Security Audit Logs</h3>
+      <h3>Visit Statistics &amp; Security Audit Logs</h3>
       <div class="stats-grid" id="stats-cards"></div>
       <div class="grid-2">
-        <div><h4>Top Visited Paths</h4><table><thead><tr><th>Path</th><th>Hits</th></tr></thead><tbody id="paths-tbody"></tbody></table></div>
-        <div><h4>Recent Audit Logs</h4><table><thead><tr><th>Time</th><th>Action</th><th>Status</th><th>IP</th></tr></thead><tbody id="audit-tbody"></tbody></table></div>
+        <div><h4>Top Visited Paths</h4><div class="table-scroll"><table><thead><tr><th>Path</th><th>Hits</th></tr></thead><tbody id="paths-tbody"></tbody></table></div></div>
+        <div><h4>Recent Audit Logs</h4><div class="table-scroll"><table><thead><tr><th>Time</th><th>Action</th><th>Status</th><th>IP</th></tr></thead><tbody id="audit-tbody"></tbody></table></div></div>
       </div>
-    </section>`
-    }
-  </div>
+    </section>
+  </div>`
+  }
 
   <script>
     const authenticated = ${authenticated ? 'true' : 'false'};
@@ -206,41 +298,47 @@ export function renderAdminHtml({ authenticated, username = '' }) {
 
     if (!authenticated) {
       let challengeToken = '';
+      let challengeKey = '';
       const msg = document.getElementById('auth-msg');
       const loginForm = document.getElementById('login-form');
-      const totpForm = document.getElementById('totp-form');
+      const userEl = document.getElementById('login-user');
+      const passEl = document.getElementById('login-pass');
+      const totpEl = document.getElementById('totp-code');
+
+      const resetChallenge = () => {
+        challengeToken = '';
+        challengeKey = '';
+      };
+      userEl.addEventListener('input', resetChallenge);
+      passEl.addEventListener('input', resetChallenge);
 
       loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-        msg.textContent = 'Checking credentials...';
-        try {
-          const d = await api('/api/admin/login', {
-            method: 'POST',
-            body: JSON.stringify({
-              username: document.getElementById('login-user').value,
-              password: document.getElementById('login-pass').value
-            })
-          });
-          challengeToken = d.challengeToken;
-          loginForm.classList.add('hidden');
-          totpForm.classList.remove('hidden');
-          document.getElementById('totp-code').focus();
-          msg.textContent = 'Enter your 6-digit TOTP code.';
-        } catch (err) {
-          msg.textContent = err.message;
-        }
-      });
+        const username = userEl.value.trim();
+        const password = passEl.value;
+        const code = totpEl.value.replace(/\\s+/g, '');
+        const credKey = username + ':' + password;
 
-      totpForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        msg.textContent = 'Verifying TOTP...';
+        msg.textContent = 'Authenticating...';
         try {
+          if (!challengeToken || challengeKey !== credKey) {
+            const d = await api('/api/admin/login', {
+              method: 'POST',
+              body: JSON.stringify({ username, password })
+            });
+            challengeToken = d.challengeToken;
+            challengeKey = credKey;
+          }
+
+          if (!code) {
+            msg.textContent = 'Password verified. Enter your 6-digit TOTP code.';
+            totpEl.focus();
+            return;
+          }
+
           await api('/api/admin/verify-totp', {
             method: 'POST',
-            body: JSON.stringify({
-              challengeToken,
-              code: document.getElementById('totp-code').value
-            })
+            body: JSON.stringify({ challengeToken, code })
           });
           window.location.reload();
         } catch (err) {
@@ -279,7 +377,7 @@ export function renderAdminHtml({ authenticated, username = '' }) {
         renderStats();
       };
 
-      const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 
       function renderResume() {
         const tb = document.getElementById('resume-tbody');
@@ -295,7 +393,7 @@ export function renderAdminHtml({ authenticated, username = '' }) {
       }
       function renderScores() {
         const tb = document.getElementById('scores-tbody');
-        tb.innerHTML = state.scores.map((s, i) => \`<tr><td>#\${i+1}</td><td>\${esc(s.player_name)}</td><td>\${s.score}</td><td>W\${s.wave_reached}</td><td>\${esc(s.client_lang)}</td><td><button class="btn btn-danger" onclick="delItem('scores',\${s.id})">Remove</button></td></tr>\`).join('');
+        tb.innerHTML = state.scores.map((s, i) => \`<tr><td>#\${i+1}</td><td>\${esc(s.player_name)}</td><td>\${s.score}</td><td>\${s.threats_blocked}</td><td>\${esc(s.client_lang)}</td><td><button class="btn btn-danger" onclick="delItem('scores',\${s.id})">Remove</button></td></tr>\`).join('');
       }
       function renderStats() {
         const sum = state.stats.summary || {};

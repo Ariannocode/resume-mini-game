@@ -4,22 +4,22 @@ export const SITE_CONFIG = {
   supportedLangs: ['fa', 'en'],
   themes: ['cyber', 'retro-gb', 'paper-crt'],
   defaultTheme: 'cyber',
-  gameId: 'packet-hero',
+  gameId: 'bug-ninja',
   gameTitle: {
-    fa: 'پکت هیرو // نگهبان سرور',
-    en: 'Packet Hero // Server Guard'
+    fa: 'باگ نینجا // شکار باگ‌ها',
+    en: 'Bug Ninja // Code Slasher'
   },
   fallbackProfile: {
-    display_name_fa: 'آریان',
+    display_name_fa: 'آرین',
     display_name_en: 'Arian',
     headline_fa: 'توسعه‌دهنده سیستم‌ها، بک‌اند و معماری Edge',
     headline_en: 'Systems, Backend & Edge Architecture Developer',
     bio_fa: 'توسعه‌دهنده علاقه‌مند به ساخت سرویس‌های سریع، امن و سبک روی لبه شبکه، معماری دیتابیس و طراحی تجربه‌های تعاملی پیکسلی.',
     bio_en: 'Developer focused on fast, resilient edge services, database architecture, and playful pixel-art interactive experiences.',
-    now_status_fa: 'در حال ساخت پورتفولیوی اوپن‌سورس روی Cloudflare Workers و بازی Packet Hero',
-    now_status_en: 'Building an open-source Cloudflare Workers portfolio & Packet Hero arcade',
-    seo_keywords_fa: 'رزومه برنامه‌نویس, توسعه بک‌اند, کلودفلر ورکرز, بازی پیکسلی, پورتفولیو اوپن‌سورس',
-    seo_keywords_en: 'developer resume, cloudflare workers, pixel art game, open source portfolio, backend developer',
+    now_status_fa: 'در حال ساخت پورتفولیوی اوپن‌سورس روی Cloudflare Workers و بازی Bug Ninja',
+    now_status_en: 'Building an open-source Cloudflare Workers portfolio & Bug Ninja arcade',
+    seo_keywords_fa: 'رزومه برنامه‌نویس, توسعه بک‌اند, کلودفلر ورکرز, بازی پیکسلی, پورتفولیو اوپن‌سورس, Bug Ninja',
+    seo_keywords_en: 'developer resume, cloudflare workers, pixel art game, open source portfolio, backend developer, bug ninja',
     active_theme: 'cyber'
   }
 };

@@ -77,9 +77,12 @@ export function sanitizePlayerName(rawName, isAnonymous) {
 }
 
 export async function handleGameApi(request, env, pathname) {
-  const tokenSecret = env.GAME_TOKEN_SECRET || env.JWT_SECRET || 'dev-game-secret';
+  const tokenSecret = env.GAME_TOKEN_SECRET || env.JWT_SECRET;
 
   if (request.method === 'POST' && pathname === '/api/game/start') {
+    if (!tokenSecret) {
+      return jsonResponse({ error: 'Game service unavailable' }, 503);
+    }
     const ip = getClientIp(request);
     const rl = await checkRateLimit(env.RL_PUBLIC, `gstart:${ip}`);
     if (!rl.success) {
@@ -99,6 +102,9 @@ export async function handleGameApi(request, env, pathname) {
   }
 
   if (request.method === 'POST' && pathname === '/api/scores') {
+    if (!tokenSecret) {
+      return jsonResponse({ error: 'Game service unavailable' }, 503);
+    }
     const ip = getClientIp(request);
     const rl = await checkRateLimit(env.RL_PUBLIC, `gscore:${ip}`);
     if (!rl.success) {
@@ -111,6 +117,9 @@ export async function handleGameApi(request, env, pathname) {
     } catch {
       return jsonResponse({ error: 'Invalid JSON payload' }, 400);
     }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return jsonResponse({ error: 'Invalid JSON payload' }, 400);
+    }
 
     const tokenCheck = await verifyGameToken(body.gameToken, tokenSecret);
     if (!tokenCheck.ok) {
@@ -119,7 +128,7 @@ export async function handleGameApi(request, env, pathname) {
 
     const score = Number(body.score);
     const wave = Number(body.wave ?? 1);
-    const threatsBlocked = Number(body.threatsBlocked ?? 0);
+    const threatsBlocked = Number(body.bugsSliced ?? body.threatsBlocked ?? 0);
     const maxCombo = Number(body.maxCombo ?? 0);
     const isAnonymous = Boolean(body.isAnonymous);
     const clientLang = body.lang === 'en' ? 'en' : 'fa';

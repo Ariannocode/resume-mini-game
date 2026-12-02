@@ -1,7 +1,38 @@
 {
   "name": "packet-hero-resume",
   "version": "1.0.0",
-  "description": "Open-source bilingual (FA/EN) pixel-art developer resume, Edge SSR portfolio, Packet Hero arcade mini-game, and TOTP-protected admin panel on Cloudflare Workers + D1.",
+  "description": "Ultra-lightweight (13.28 KB gzipped) 6-screen bilingual (FA RTL / EN LTR) dark pixel-art developer portfolio & Bug Ninja 60fps Canvas slasher on Cloudflare Workers, D1 & KV — with Edge SSR, JSON-LD, llms.txt, and a hidden PBKDF2 + TOTP admin console.",
+  "homepage": "https://github.com/Ariannocode/resume-mini-game#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ariannocode/resume-mini-game.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Ariannocode/resume-mini-game/issues"
+  },
+  "author": "Arian",
+  "keywords": [
+    "cloudflare-workers",
+    "cloudflare-d1",
+    "cloudflare-kv",
+    "developer-portfolio",
+    "resume",
+    "pixel-art",
+    "html5-canvas",
+    "arcade-game",
+    "bug-ninja",
+    "bilingual",
+    "persian",
+    "rtl",
+    "edge-ssr",
+    "json-ld",
+    "llms-txt",
+    "seo",
+    "totp",
+    "pbkdf2",
+    "vanilla-js",
+    "open-source"
+  ],
   "type": "module",
   "license": "MIT",
   "scripts": {

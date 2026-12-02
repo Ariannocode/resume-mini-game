@@ -60,12 +60,13 @@ export default {
         });
       }
 
-      // 4. Static Assets (/css/*, /js/*, /i18n/*, /favicon.svg)
+      // 4. Static Assets (/css/*, /js/*, /i18n/*, /fonts/*, /favicon.svg)
       if (
         request.method === 'GET' &&
         (pathname.startsWith('/css/') ||
           pathname.startsWith('/js/') ||
           pathname.startsWith('/i18n/') ||
+          pathname.startsWith('/fonts/') ||
           pathname === '/favicon.svg')
       ) {
         if (env.ASSETS) {
@@ -78,14 +79,23 @@ export default {
       if (request.method === 'GET') {
         const projectMatch = pathname.match(/^\/(fa|en)\/projects\/([^/]+)\/?$/);
         if (projectMatch) {
-          const [, lang, slug] = projectMatch;
+          const [, lang, rawSlug] = projectMatch;
+          let slug;
+          try {
+            slug = decodeURIComponent(rawSlug);
+          } catch {
+            return new Response('400 Bad Request', {
+              status: 400,
+              headers: { 'Content-Type': 'text/plain; charset=utf-8', ...publicSecurityHeaders() }
+            });
+          }
           const data = await getPortfolioData(env);
-          const exists = data.projects.some((p) => p.slug === decodeURIComponent(slug));
+          const exists = data.projects.some((p) => p.slug === slug);
           const html = renderPortfolioHtml({
             origin,
             lang,
             data,
-            projectSlug: decodeURIComponent(slug)
+            projectSlug: slug
           });
           return new Response(html, {
             status: exists ? 200 : 404,

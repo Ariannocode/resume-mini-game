@@ -103,5 +103,5 @@ test('Edge SSR & SEO outputs render bilingual hreflang, JSON-LD, sitemap, and ll
 
   const svg = renderOgCardSvg(sampleData.profile, 'en');
   assert.match(svg, /<svg/);
-  assert.match(svg, /PACKET HERO/);
+  assert.match(svg, /BUG NINJA/);
 });
