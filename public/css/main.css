@@ -854,7 +854,8 @@ body.js-views-ready .view.active {
 
 .canvas-stage {
   position: relative;
-  max-width: 424px;
+  width: fit-content;
+  max-width: 100%;
   margin-inline: auto;
   border: 2px solid var(--border-hi);
   background: var(--bg);
@@ -864,13 +865,10 @@ body.js-views-ready .view.active {
 
 #bug-ninja-canvas {
   display: block;
-  width: 100%;
-  max-width: 420px;
+  width: min(100%, 420px, calc((100dvh - 155px) * 420 / 580));
   height: auto;
-  max-height: calc(100dvh - 155px);
   aspect-ratio: 420 / 580;
   margin-inline: auto;
-  object-fit: contain;
   image-rendering: pixelated;
   touch-action: none;
   cursor: crosshair;
