@@ -101,7 +101,7 @@ export default {
             status: exists ? 200 : 404,
             headers: {
               'Content-Type': 'text/html; charset=utf-8',
-              'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+              'Cache-Control': 'public, max-age=0, must-revalidate',
               ...publicSecurityHeaders()
             }
           });
@@ -123,7 +123,7 @@ export default {
             status: 200,
             headers: {
               'Content-Type': 'text/html; charset=utf-8',
-              'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+              'Cache-Control': 'public, max-age=0, must-revalidate',
               ...publicSecurityHeaders()
             }
           });

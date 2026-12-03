@@ -179,15 +179,16 @@ export function renderAdminHtml({ authenticated, username = '' }) {
       <h3>Site Profile &amp; SEO Metadata</h3>
       <form id="profile-form" class="grid-2">
         <div class="field" style="grid-column:1 / -1;">
-          <label>Profile Photo (Auto-compressed 180x180 or leave empty for pixel avatar)</label>
+          <label>Profile Photo (Auto-compressed 180x180 &amp; auto-saved, or leave empty for pixel avatar)</label>
           <div class="row" style="justify-content:flex-start;gap:14px;">
             <img id="avatar-preview" alt="Profile Preview" style="width:76px;height:76px;object-fit:cover;border:2px solid var(--mint);background:var(--inset);display:none;" />
             <div style="flex:1;min-width:200px;">
-              <input type="file" id="avatar-file" accept="image/png,image/jpeg,image/webp" style="margin-bottom:8px;" />
+              <input type="file" id="avatar-file" accept="image/*" style="margin-bottom:8px;" />
               <div class="row" style="justify-content:flex-start;gap:8px;">
                 <input name="avatar_data" id="avatar-data-input" placeholder="https://... or uploaded image data" style="flex:1;" />
                 <button type="button" class="btn btn-danger" id="avatar-clear-btn">Clear Photo</button>
               </div>
+              <p class="msg" id="avatar-status" style="margin-top:6px;"></p>
             </div>
           </div>
         </div>
@@ -377,6 +378,9 @@ export function renderAdminHtml({ authenticated, username = '' }) {
       let state = {};
       const avatarInput = document.getElementById('avatar-data-input');
       const avatarPreview = document.getElementById('avatar-preview');
+      const avatarStatus = document.getElementById('avatar-status');
+      const setAvatarStatus = (txt) => { if (avatarStatus) avatarStatus.textContent = txt; };
+
       const syncAvatarPreview = () => {
         const val = (avatarInput?.value || '').trim();
         if (val && (val.startsWith('data:image/') || val.startsWith('https://'))) {
@@ -387,40 +391,81 @@ export function renderAdminHtml({ authenticated, username = '' }) {
           avatarPreview.style.display = 'none';
         }
       };
+
+      const saveProfileForm = async () => {
+        const formEl = document.getElementById('profile-form');
+        const body = Object.fromEntries(new FormData(formEl));
+        await api('/api/admin/profile', { method: 'PUT', body: JSON.stringify(body) });
+      };
+
       avatarInput?.addEventListener('input', syncAvatarPreview);
-      document.getElementById('avatar-clear-btn')?.addEventListener('click', () => {
+      document.getElementById('avatar-clear-btn')?.addEventListener('click', async () => {
         if (avatarInput) avatarInput.value = '';
         const f = document.getElementById('avatar-file');
         if (f) f.value = '';
         syncAvatarPreview();
+        try {
+          setAvatarStatus('Clearing photo...');
+          await saveProfileForm();
+          setAvatarStatus('Photo cleared & saved (pixel avatar restored).');
+          notify('Photo cleared & KV cache purged.');
+        } catch (err) {
+          setAvatarStatus('Error: ' + err.message);
+        }
       });
-      document.getElementById('avatar-file')?.addEventListener('change', (e) => {
+
+      document.getElementById('avatar-file')?.addEventListener('change', async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          const img = new Image();
-          img.onload = () => {
-            const size = 180;
-            const canvas = document.createElement('canvas');
-            canvas.width = size;
-            canvas.height = size;
-            const ctx = canvas.getContext('2d');
-            const minSide = Math.min(img.width, img.height);
-            const sx = (img.width - minSide) / 2;
-            const sy = (img.height - minSide) / 2;
-            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-            let dataUrl = canvas.toDataURL('image/webp', 0.85);
-            if (!dataUrl.startsWith('data:image/webp')) {
-              dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-            }
-            if (avatarInput) avatarInput.value = dataUrl;
-            syncAvatarPreview();
-            notify('Photo compressed & ready. Click Save Profile.');
-          };
-          img.src = String(reader.result || '');
-        };
-        reader.readAsDataURL(file);
+        setAvatarStatus('Compressing ' + file.name + '...');
+        try {
+          const size = 180;
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+
+          if (typeof createImageBitmap === 'function') {
+            const bmp = await createImageBitmap(file);
+            const minSide = Math.min(bmp.width, bmp.height);
+            const sx = (bmp.width - minSide) / 2;
+            const sy = (bmp.height - minSide) / 2;
+            ctx.drawImage(bmp, sx, sy, minSide, minSide, 0, 0, size, size);
+            bmp.close?.();
+          } else {
+            const dataRaw = await new Promise((resolve, reject) => {
+              const r = new FileReader();
+              r.onload = () => resolve(String(r.result || ''));
+              r.onerror = () => reject(new Error('Failed to read image file'));
+              r.readAsDataURL(file);
+            });
+            await new Promise((resolve, reject) => {
+              const img = new Image();
+              img.onload = () => {
+                const minSide = Math.min(img.width, img.height);
+                const sx = (img.width - minSide) / 2;
+                const sy = (img.height - minSide) / 2;
+                ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+                resolve();
+              };
+              img.onerror = () => reject(new Error('Unsupported image format'));
+              img.src = dataRaw;
+            });
+          }
+
+          let dataUrl = canvas.toDataURL('image/webp', 0.84);
+          if (!dataUrl.startsWith('data:image/webp')) {
+            dataUrl = canvas.toDataURL('image/jpeg', 0.84);
+          }
+          if (avatarInput) avatarInput.value = dataUrl;
+          syncAvatarPreview();
+          setAvatarStatus('Uploading & saving (' + Math.round(dataUrl.length / 1024) + ' KB)...');
+          await saveProfileForm();
+          setAvatarStatus('Photo saved & live on site!');
+          notify('Profile photo saved & KV cache purged.');
+        } catch (err) {
+          setAvatarStatus('Upload error: ' + (err?.message || 'Could not process image'));
+        }
       });
 
       const loadAll = async () => {
@@ -494,9 +539,13 @@ export function renderAdminHtml({ authenticated, username = '' }) {
 
       document.getElementById('profile-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const body = Object.fromEntries(new FormData(e.target));
-        await api('/api/admin/profile', { method: 'PUT', body: JSON.stringify(body) });
-        notify('Profile saved & KV cache purged.');
+        try {
+          await saveProfileForm();
+          notify('Profile saved & KV cache purged.');
+          setAvatarStatus('');
+        } catch (err) {
+          notify(err.message);
+        }
       });
 
       document.getElementById('resume-form').addEventListener('submit', async (e) => {
