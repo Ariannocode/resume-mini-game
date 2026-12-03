@@ -276,7 +276,14 @@ async function init() {
         localStorage.setItem('bh_player_name', data.playerName || playerName);
       } catch {}
       renderLeaderboard(data.scores);
-      if (formMsg) formMsg.textContent = i18n.submitSuccess || 'Saved!';
+      if (formMsg) {
+        if (data.keptBest) {
+          const tpl = i18n.keptBestScore || 'Best score ({best}) kept.';
+          formMsg.textContent = tpl.replace('{best}', String(data.bestScore ?? ''));
+        } else {
+          formMsg.textContent = i18n.submitSuccess || 'Saved!';
+        }
+      }
       lastRun = null;
     } catch {
       if (formMsg) formMsg.textContent = i18n.submitError || 'Error';

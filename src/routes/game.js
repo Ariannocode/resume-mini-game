@@ -177,11 +177,11 @@ export async function handleGameApi(request, env, pathname) {
 
     const { deviceId, deviceHash } = await resolveDeviceIdentity(request, body.deviceId, tokenSecret);
 
-    // Enforce one participant name per device
+    // Enforce one participant name & one best score per device
     const existingDevice = await env.DB.prepare(
-      `SELECT player_name FROM scores
+      `SELECT id, player_name, score FROM scores
        WHERE game_id = ? AND device_hash = ?
-       ORDER BY id ASC LIMIT 1`
+       ORDER BY score DESC, id ASC LIMIT 1`
     )
       .bind(SITE_CONFIG.gameId, deviceHash)
       .first();
@@ -206,12 +206,29 @@ export async function handleGameApi(request, env, pathname) {
       return jsonResponse({ error: 'Game session already submitted' }, 409);
     }
 
-    await env.DB.prepare(
-      `INSERT INTO scores (game_id, player_name, is_anonymous, score, wave_reached, threats_blocked, max_combo, client_lang, device_hash)
-       VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?)`
-    )
-      .bind(SITE_CONFIG.gameId, playerName, score, wave, threatsBlocked, maxCombo, clientLang, deviceHash)
-      .run();
+    let keptBest = false;
+    let bestScore = score;
+    if (existingDevice) {
+      if (score > Number(existingDevice.score || 0)) {
+        await env.DB.prepare(
+          `UPDATE scores
+           SET score = ?, wave_reached = ?, threats_blocked = ?, max_combo = ?, client_lang = ?, created_at = datetime('now')
+           WHERE id = ?`
+        )
+          .bind(score, wave, threatsBlocked, maxCombo, clientLang, existingDevice.id)
+          .run();
+      } else {
+        keptBest = true;
+        bestScore = Number(existingDevice.score || 0);
+      }
+    } else {
+      await env.DB.prepare(
+        `INSERT INTO scores (game_id, player_name, is_anonymous, score, wave_reached, threats_blocked, max_combo, client_lang, device_hash)
+         VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?)`
+      )
+        .bind(SITE_CONFIG.gameId, playerName, score, wave, threatsBlocked, maxCombo, clientLang, deviceHash)
+        .run();
+    }
 
     const scores = await getTopScores(env, SITE_CONFIG.gameId, 10);
     const headers = {};
@@ -219,7 +236,7 @@ export async function handleGameApi(request, env, pathname) {
       const isHttps = new URL(request.url).protocol === 'https:';
       headers['Set-Cookie'] = `bh_did=${deviceId}; Path=/; Max-Age=31536000; SameSite=Lax${isHttps ? '; Secure' : ''}`;
     }
-    return jsonResponse({ ok: true, playerName, score, scores }, 201, headers);
+    return jsonResponse({ ok: true, playerName, score, bestScore, keptBest, scores }, keptBest ? 200 : 201, headers);
   }
 
   return null;

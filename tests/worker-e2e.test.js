@@ -203,7 +203,7 @@ function createMockD1({ adminUser }) {
       const [gameId, deviceHash] = params;
       const rows = tables.scores
         .filter((s) => s.game_id === gameId && s.device_hash === deviceHash)
-        .sort((a, b) => a.id - b.id);
+        .sort((a, b) => b.score - a.score || a.id - b.id);
       return { first: rows[0] || null, all: rows };
     }
 
@@ -271,6 +271,22 @@ function createMockD1({ adminUser }) {
       }
       tables.scores.push(row);
       return { meta: { last_row_id: row.id, changes: 1 } };
+    }
+
+    if (norm.startsWith('UPDATE scores SET score = ?')) {
+      const [score, wave_reached, threats_blocked, max_combo, client_lang, id] = params;
+      const target = tables.scores.find((s) => s.id === Number(id));
+      if (target) {
+        Object.assign(target, {
+          score,
+          wave_reached,
+          threats_blocked,
+          max_combo,
+          client_lang,
+          created_at: new Date().toISOString()
+        });
+      }
+      return { meta: { last_row_id: Number(id), changes: target ? 1 : 0 } };
     }
 
     if (norm.startsWith('UPDATE scores SET')) {
@@ -736,16 +752,45 @@ test('E2E (2): Game session start, score validation/submission, replay 409, and 
       env
     );
     assert.equal(sameNameRes.status, 201);
+    const sameNameBody = await sameNameRes.json();
+    assert.equal(sameNameBody.keptBest, false);
+    assert.equal(sameNameBody.bestScore, 300);
 
-    // 5. GET /api/scores returns ordered leaderboard
+    // 4c. Submitting a lower score from the same device keeps the higher score (300) without adding a duplicate row
+    const startRes3 = await worker.fetch(makeRequest('/api/game/start', { method: 'POST' }), env);
+    const { gameToken: gameToken3 } = await startRes3.json();
+    t.mock.timers.tick(5000);
+    const lowerScoreRes = await worker.fetch(
+      makeRequest('/api/scores', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          gameToken: gameToken3,
+          score: 120,
+          wave: 2,
+          bugsSliced: 12,
+          maxCombo: 3,
+          playerName: 'EdgeRunner',
+          deviceId: 'device-test-001',
+          lang: 'en'
+        })
+      }),
+      env
+    );
+    assert.equal(lowerScoreRes.status, 200);
+    const lowerScoreBody = await lowerScoreRes.json();
+    assert.equal(lowerScoreBody.keptBest, true);
+    assert.equal(lowerScoreBody.bestScore, 300);
+
+    // 5. GET /api/scores returns ordered leaderboard with only 1 entry per device (highest score)
     const leaderboardRes = await worker.fetch(makeRequest('/api/scores?limit=5'), env);
     assert.equal(leaderboardRes.status, 200);
     assert.equal(leaderboardRes.headers.get('Cache-Control'), 'public, max-age=15');
     const leaderboardBody = await leaderboardRes.json();
-    assert.equal(leaderboardBody.scores.length, 3);
+    assert.equal(leaderboardBody.scores.length, 2);
     assert.equal(leaderboardBody.scores[0].player_name, 'EdgeRunner');
     assert.equal(leaderboardBody.scores[0].score, 300);
-    assert.equal(leaderboardBody.scores[2].player_name, 'SeedGuardian');
+    assert.equal(leaderboardBody.scores[1].player_name, 'SeedGuardian');
 
     // Verify zero KV writes/deletes occurred on public game traffic
     assert.equal(kv.stats.puts, 0);

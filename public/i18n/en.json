@@ -14,6 +14,7 @@
   "missedBug": "MISSED!",
   "submitting": "SAVING SCORE...",
   "submitSuccess": "SCORE SAVED!",
+  "keptBestScore": "YOUR BEST SCORE ({best}) IS HIGHER AND WAS KEPT.",
   "submitError": "FAILED TO SAVE. RETRY.",
   "nameRequired": "PLEASE ENTER YOUR NAME.",
   "deviceLocked": "THIS DEVICE IS ALREADY REGISTERED AS \"{name}\".",
