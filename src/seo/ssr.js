@@ -13,12 +13,6 @@ const UI_TEXT = {
     menuConnect: 'ارتباط با من',
     menuRepo: 'مخزن گیت‌هاب',
     printCta: 'چاپ / خروجی PDF',
-    statLvlLabel: 'سطح',
-    statLvlVal: 'ارشد',
-    statClassLabel: 'تخصص',
-    statClassVal: 'فول‌استک',
-    statFuelLabel: 'سوخت',
-    statFuelVal: 'قهوه ☕',
     expTitle: 'سوابق شغلی',
     eduTitle: 'تحصیلات',
     skillTitle: 'مهارت‌های فنی',
@@ -54,12 +48,6 @@ const UI_TEXT = {
     menuConnect: "LET'S CONNECT",
     menuRepo: 'GITHUB REPOSITORY',
     printCta: 'PRINT / SAVE PDF',
-    statLvlLabel: 'LVL',
-    statLvlVal: 'SENIOR',
-    statClassLabel: 'CLASS',
-    statClassVal: 'FULL-STACK',
-    statFuelLabel: 'FUEL',
-    statFuelVal: 'COFFEE',
     expTitle: 'EXPERIENCE',
     eduTitle: 'EDUCATION',
     skillTitle: 'SKILLS',
@@ -110,29 +98,44 @@ function renderCodeEmblemSvg() {
 }
 
 function renderDevPortraitSvg() {
-  return `<svg class="pixel-portrait" width="48" height="48" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-    <rect width="16" height="16" fill="#0D111A"/>
-    <!-- Dark hair -->
-    <rect x="4" y="1" width="8" height="2" fill="#1E293B"/>
-    <rect x="3" y="2" width="10" height="3" fill="#111827"/>
-    <rect x="3" y="5" width="2" height="3" fill="#111827"/>
-    <rect x="11" y="5" width="2" height="3" fill="#111827"/>
-    <!-- Face -->
-    <rect x="5" y="4" width="6" height="6" fill="#F2C6A0"/>
-    <rect x="6" y="9" width="4" height="2" fill="#E3AE84"/>
-    <!-- Glasses -->
-    <rect x="4" y="5" width="3" height="3" fill="#0D111A"/>
-    <rect x="9" y="5" width="3" height="3" fill="#0D111A"/>
-    <rect x="7" y="6" width="2" height="1" fill="#0D111A"/>
-    <rect class="eye-blink" x="5" y="6" width="1" height="1" fill="#76E4F7"/>
-    <rect class="eye-blink" x="10" y="6" width="1" height="1" fill="#76E4F7"/>
-    <!-- Smile -->
-    <rect x="7" y="8" width="2" height="1" fill="#8C5239"/>
-    <!-- Hoodie -->
-    <rect x="2" y="11" width="12" height="5" fill="#2A3244"/>
-    <rect x="4" y="11" width="8" height="2" fill="#1E2536"/>
-    <rect x="6" y="12" width="1" height="3" fill="#68F2A5"/>
-    <rect x="9" y="12" width="1" height="3" fill="#68F2A5"/>
+  return `<svg class="pixel-portrait" width="76" height="76" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true">
+    <rect width="24" height="24" fill="#0D111A"/>
+    <rect x="1" y="1" width="22" height="22" fill="#131926"/>
+    <!-- Swept dark hair with shading -->
+    <rect x="6" y="2" width="11" height="2" fill="#0F172A"/>
+    <rect x="5" y="3" width="14" height="3" fill="#1E293B"/>
+    <rect x="8" y="3" width="7" height="1" fill="#334155"/>
+    <rect x="4" y="5" width="3" height="6" fill="#0F172A"/>
+    <rect x="17" y="5" width="3" height="6" fill="#0F172A"/>
+    <rect x="6" y="5" width="4" height="2" fill="#1E293B"/>
+    <rect x="13" y="5" width="4" height="1" fill="#1E293B"/>
+    <!-- Face & jaw shading -->
+    <rect x="7" y="6" width="10" height="9" fill="#F4C7A1"/>
+    <rect x="6" y="9" width="1" height="3" fill="#E5B086"/>
+    <rect x="17" y="9" width="1" height="3" fill="#E5B086"/>
+    <rect x="7" y="13" width="10" height="2" fill="#E5B086"/>
+    <rect x="9" y="15" width="6" height="2" fill="#D99B72"/>
+    <!-- Dark-rimmed glasses & lens glint + blinking pupils -->
+    <rect x="6" y="8" width="5" height="4" fill="#090D14"/>
+    <rect x="13" y="8" width="5" height="4" fill="#090D14"/>
+    <rect x="11" y="9" width="2" height="1" fill="#090D14"/>
+    <rect x="7" y="9" width="3" height="2" fill="#162238"/>
+    <rect x="14" y="9" width="3" height="2" fill="#162238"/>
+    <rect x="7" y="9" width="1" height="1" fill="#76E4F7"/>
+    <rect x="14" y="9" width="1" height="1" fill="#76E4F7"/>
+    <rect class="eye-blink" x="8" y="10" width="2" height="1" fill="#E2F6FF"/>
+    <rect class="eye-blink" x="15" y="10" width="2" height="1" fill="#E2F6FF"/>
+    <!-- Slight friendly smile -->
+    <rect x="10" y="13" width="4" height="1" fill="#9C5B41"/>
+    <rect x="14" y="12" width="1" height="1" fill="#B87356"/>
+    <!-- Dark hoodie shading -->
+    <rect x="3" y="17" width="18" height="7" fill="#1E2536"/>
+    <rect x="5" y="17" width="14" height="2" fill="#2A3244"/>
+    <rect x="8" y="17" width="8" height="3" fill="#151B28"/>
+    <rect x="10" y="19" width="1" height="4" fill="#68F2A5"/>
+    <rect x="13" y="19" width="1" height="4" fill="#68F2A5"/>
+    <rect x="3" y="20" width="2" height="4" fill="#151B28"/>
+    <rect x="19" y="20" width="2" height="4" fill="#151B28"/>
   </svg>`;
 }
 
@@ -196,20 +199,19 @@ function renderSkillChips(skills, safeLang) {
 
 function renderTimelineItems(items, safeLang) {
   return items
-    .map(
-      (item) => `
+    .map((item) => {
+      const title = escapeHtml(pickField(item, 'title', safeLang));
+      const subtitle = escapeHtml(pickField(item, 'subtitle', safeLang));
+      const period = escapeHtml(item.period_label || '');
+      const subLine = [subtitle, period].filter(Boolean).join(' • ');
+      const body = escapeHtml(pickField(item, 'body', safeLang));
+      return `
               <article class="timeline-item">
-                <div class="timeline-node" aria-hidden="true"></div>
-                <div class="timeline-content">
-                  <div class="item-top">
-                    <h4>${escapeHtml(pickField(item, 'title', safeLang))}</h4>
-                    <span class="period-tag">${escapeHtml(item.period_label || '')}</span>
-                  </div>
-                  <p class="item-sub">${escapeHtml(pickField(item, 'subtitle', safeLang))}</p>
-                  <p class="item-body">${escapeHtml(pickField(item, 'body', safeLang))}</p>
-                </div>
-              </article>`
-    )
+                <h4>${title}</h4>
+                ${subLine ? `<p class="item-sub">${subLine}</p>` : ''}
+                ${body ? `<p class="item-body">${body}</p>` : ''}
+              </article>`;
+    })
     .join('');
 }
 
@@ -223,7 +225,6 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
   const ownerName = pickField(profile, 'display_name', safeLang);
   const headline = pickField(profile, 'headline', safeLang);
   const bio = pickField(profile, 'bio', safeLang);
-  const nowStatus = pickField(profile, 'now_status', safeLang);
   const keywords = pickField(profile, 'seo_keywords', safeLang);
   const activeTheme = SITE_CONFIG.themes.includes(profile.active_theme)
     ? profile.active_theme
@@ -331,17 +332,18 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
     ? renderProjectDetailMain({ selectedProject, isProjectNotFound, safeLang, t })
     : `
       <section id="view-home" class="view active" aria-labelledby="home-name">
+        <div class="pixel-stars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="home-hero">
           <div class="home-emblem">${renderCodeEmblemSvg()}</div>
           <h1 id="home-name" class="home-title">${escapeHtml(ownerName)}</h1>
-          <p class="home-subtitle">${escapeHtml(t.homeSubtitle)}</p>
+          <p class="home-subtitle">${escapeHtml(t.homeSubtitle)}<span class="pixel-cursor" aria-hidden="true">_</span></p>
         </div>
         <nav class="home-menu" aria-label="Primary">
-          <button type="button" class="pixel-menu-btn is-primary" data-view="about">${escapeHtml(t.menuAbout)}</button>
-          <button type="button" class="pixel-menu-btn" data-view="projects">${escapeHtml(t.menuProjects)}</button>
-          <button type="button" class="pixel-menu-btn" data-view="game">${escapeHtml(t.menuGame)}</button>
-          <button type="button" class="pixel-menu-btn" data-view="connect">${escapeHtml(t.menuConnect)}</button>
-          <a class="pixel-menu-btn is-external" href="${escapeHtml(SITE_CONFIG.repoUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t.menuRepo)}</a>
+          <button type="button" class="pixel-menu-btn is-primary" data-view="about"><span>${escapeHtml(t.menuAbout)}</span><span class="menu-arrow" aria-hidden="true">&gt;</span></button>
+          <button type="button" class="pixel-menu-btn" data-view="projects"><span>${escapeHtml(t.menuProjects)}</span><span class="menu-arrow" aria-hidden="true">&gt;</span></button>
+          <button type="button" class="pixel-menu-btn" data-view="game"><span>${escapeHtml(t.menuGame)}</span><span class="menu-arrow" aria-hidden="true">&gt;</span></button>
+          <button type="button" class="pixel-menu-btn" data-view="connect"><span>${escapeHtml(t.menuConnect)}</span><span class="menu-arrow" aria-hidden="true">&gt;</span></button>
+          <a class="pixel-menu-btn is-external" href="${escapeHtml(SITE_CONFIG.repoUrl)}" target="_blank" rel="noopener noreferrer"><span>${escapeHtml(t.menuRepo)}</span><span class="menu-arrow" aria-hidden="true">&gt;</span></a>
         </nav>
         <footer class="home-footer">
           <span>v1.0</span>
@@ -357,26 +359,7 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
               <p class="about-headline">${escapeHtml(headline)}</p>
             </div>
           </div>
-          ${
-            nowStatus
-              ? `<div class="status-pill"><span class="status-led" aria-hidden="true"></span><span>${escapeHtml(nowStatus)}</span></div>`
-              : ''
-          }
           <p class="about-bio">${escapeHtml(bio)}</p>
-          <div class="rpg-stats-row">
-            <div class="rpg-stat">
-              <span class="rpg-stat-label">${escapeHtml(t.statLvlLabel)}</span>
-              <strong class="rpg-stat-val">${escapeHtml(t.statLvlVal)}</strong>
-            </div>
-            <div class="rpg-stat">
-              <span class="rpg-stat-label">${escapeHtml(t.statClassLabel)}</span>
-              <strong class="rpg-stat-val">${escapeHtml(t.statClassVal)}</strong>
-            </div>
-            <div class="rpg-stat">
-              <span class="rpg-stat-label">${escapeHtml(t.statFuelLabel)}</span>
-              <strong class="rpg-stat-val">${escapeHtml(t.statFuelVal)}</strong>
-            </div>
-          </div>
           <div class="about-actions">
             <button type="button" class="pixel-btn btn-mint" id="print-cv-btn">${escapeHtml(t.printCta)}</button>
           </div>
