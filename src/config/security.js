@@ -74,6 +74,20 @@ export function sanitizeUrl(raw, allowMailto = false) {
   return '';
 }
 
+export function sanitizeAvatarData(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (trimmed.length <= 150000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(trimmed)) {
+    return trimmed;
+  }
+  const safeHttps = sanitizeUrl(trimmed, false);
+  if (safeHttps.startsWith('https://')) {
+    return safeHttps;
+  }
+  return '';
+}
+
 export function publicSecurityHeaders() {
   return {
     'X-Content-Type-Options': 'nosniff',
@@ -81,7 +95,7 @@ export function publicSecurityHeaders() {
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
     'Content-Security-Policy':
-      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self';"
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self';"
   };
 }
 
@@ -93,7 +107,7 @@ export function adminSecurityHeaders() {
     'Cache-Control': 'no-store, no-cache, must-revalidate',
     'Referrer-Policy': 'no-referrer',
     'Content-Security-Policy':
-      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self';"
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self';"
   };
 }
 

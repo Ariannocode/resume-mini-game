@@ -9,6 +9,7 @@ import {
   getClientIp,
   isSameOrigin,
   jsonResponse,
+  sanitizeAvatarData,
   sanitizeUrl
 } from '../config/security.js';
 import { getTopScores, invalidatePortfolioCache, safeParseArray } from '../data/store.js';
@@ -293,6 +294,7 @@ export async function handleAdminRoutes(request, env, pathname) {
       return jsonResponse({ error: 'Display name (FA & EN) is required' }, 400);
     }
     const theme = SITE_CONFIG.themes.includes(body.active_theme) ? body.active_theme : SITE_CONFIG.defaultTheme;
+    const avatarData = sanitizeAvatarData(body.avatar_data);
     await env.DB.prepare(
       `UPDATE site_profile SET
          display_name_fa = ?, display_name_en = ?,
@@ -300,7 +302,7 @@ export async function handleAdminRoutes(request, env, pathname) {
          bio_fa = ?, bio_en = ?,
          now_status_fa = ?, now_status_en = ?,
          seo_keywords_fa = ?, seo_keywords_en = ?,
-         active_theme = ?, updated_by = ?, updated_at = datetime('now')
+         active_theme = ?, avatar_data = ?, updated_by = ?, updated_at = datetime('now')
        WHERE id = 1`
     )
       .bind(
@@ -315,6 +317,7 @@ export async function handleAdminRoutes(request, env, pathname) {
         optTrimmedString(body.seo_keywords_fa),
         optTrimmedString(body.seo_keywords_en),
         theme,
+        avatarData,
         session.sub
       )
       .run();

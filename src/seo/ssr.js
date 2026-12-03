@@ -1,5 +1,5 @@
 import { SITE_CONFIG } from '../../site.config.js';
-import { escapeHtml, sanitizeUrl } from '../config/security.js';
+import { escapeHtml, sanitizeAvatarData, sanitizeUrl } from '../config/security.js';
 
 const UI_TEXT = {
   fa: {
@@ -353,16 +353,22 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
       <section id="view-about" class="view" aria-labelledby="about-heading">
         <article class="pixel-card about-profile-card">
           <div class="about-profile-head">
-            <div class="pixel-portrait-frame">${renderDevPortraitSvg()}</div>
+            <div class="pixel-portrait-frame">${
+              sanitizeAvatarData(profile.avatar_data)
+                ? `<img class="pixel-portrait-img" src="${escapeHtml(sanitizeAvatarData(profile.avatar_data))}" alt="${escapeHtml(ownerName)}" width="76" height="76" />`
+                : renderDevPortraitSvg()
+            }</div>
             <div class="about-profile-meta">
               <h2 id="about-heading" class="about-name">${escapeHtml(ownerName)}</h2>
               <p class="about-headline">${escapeHtml(headline)}</p>
             </div>
           </div>
-          <p class="about-bio">${escapeHtml(bio)}</p>
-          <div class="about-actions">
-            <button type="button" class="pixel-btn btn-mint" id="print-cv-btn">${escapeHtml(t.printCta)}</button>
-          </div>
+          ${bio
+            .split(/\n{2,}/)
+            .map((p) => p.trim())
+            .filter(Boolean)
+            .map((p) => `<p class="about-bio">${escapeHtml(p)}</p>`)
+            .join('')}
         </article>
 
         <div class="pixel-card about-section-card">
@@ -382,6 +388,10 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
           <div class="timeline-list">
             ${renderTimelineItems(educations, safeLang)}
           </div>
+        </div>
+
+        <div class="about-actions-bottom">
+          <button type="button" class="pixel-btn btn-mint" id="print-cv-btn">${escapeHtml(t.printCta)}</button>
         </div>
       </section>
 

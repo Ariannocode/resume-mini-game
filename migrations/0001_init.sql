@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS site_profile (
     seo_keywords_fa TEXT,
     seo_keywords_en TEXT,
     active_theme TEXT NOT NULL DEFAULT 'cyber',
+    avatar_data TEXT DEFAULT '',
     updated_by INTEGER REFERENCES users(id),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

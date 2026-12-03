@@ -178,12 +178,25 @@ export function renderAdminHtml({ authenticated, username = '' }) {
     <section id="tab-profile" class="box tab-pane">
       <h3>Site Profile &amp; SEO Metadata</h3>
       <form id="profile-form" class="grid-2">
+        <div class="field" style="grid-column:1 / -1;">
+          <label>Profile Photo (Auto-compressed 180x180 or leave empty for pixel avatar)</label>
+          <div class="row" style="justify-content:flex-start;gap:14px;">
+            <img id="avatar-preview" alt="Profile Preview" style="width:76px;height:76px;object-fit:cover;border:2px solid var(--mint);background:var(--inset);display:none;" />
+            <div style="flex:1;min-width:200px;">
+              <input type="file" id="avatar-file" accept="image/png,image/jpeg,image/webp" style="margin-bottom:8px;" />
+              <div class="row" style="justify-content:flex-start;gap:8px;">
+                <input name="avatar_data" id="avatar-data-input" placeholder="https://... or uploaded image data" style="flex:1;" />
+                <button type="button" class="btn btn-danger" id="avatar-clear-btn">Clear Photo</button>
+              </div>
+            </div>
+          </div>
+        </div>
         <div class="field"><label>Display Name (FA)</label><input name="display_name_fa" required /></div>
         <div class="field"><label>Display Name (EN)</label><input name="display_name_en" required /></div>
         <div class="field"><label>Headline (FA)</label><input name="headline_fa" /></div>
         <div class="field"><label>Headline (EN)</label><input name="headline_en" /></div>
-        <div class="field"><label>Bio (FA)</label><textarea name="bio_fa" rows="3"></textarea></div>
-        <div class="field"><label>Bio (EN)</label><textarea name="bio_en" rows="3"></textarea></div>
+        <div class="field"><label>Bio (FA)</label><textarea name="bio_fa" rows="5"></textarea></div>
+        <div class="field"><label>Bio (EN)</label><textarea name="bio_en" rows="5"></textarea></div>
         <div class="field"><label>Now Status (FA)</label><input name="now_status_fa" /></div>
         <div class="field"><label>Now Status (EN)</label><input name="now_status_en" /></div>
         <div class="field"><label>SEO Keywords (FA)</label><input name="seo_keywords_fa" /></div>
@@ -362,6 +375,54 @@ export function renderAdminHtml({ authenticated, username = '' }) {
       });
 
       let state = {};
+      const avatarInput = document.getElementById('avatar-data-input');
+      const avatarPreview = document.getElementById('avatar-preview');
+      const syncAvatarPreview = () => {
+        const val = (avatarInput?.value || '').trim();
+        if (val && (val.startsWith('data:image/') || val.startsWith('https://'))) {
+          avatarPreview.src = val;
+          avatarPreview.style.display = 'block';
+        } else {
+          avatarPreview.removeAttribute('src');
+          avatarPreview.style.display = 'none';
+        }
+      };
+      avatarInput?.addEventListener('input', syncAvatarPreview);
+      document.getElementById('avatar-clear-btn')?.addEventListener('click', () => {
+        if (avatarInput) avatarInput.value = '';
+        const f = document.getElementById('avatar-file');
+        if (f) f.value = '';
+        syncAvatarPreview();
+      });
+      document.getElementById('avatar-file')?.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const size = 180;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const minSide = Math.min(img.width, img.height);
+            const sx = (img.width - minSide) / 2;
+            const sy = (img.height - minSide) / 2;
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+            let dataUrl = canvas.toDataURL('image/webp', 0.85);
+            if (!dataUrl.startsWith('data:image/webp')) {
+              dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+            }
+            if (avatarInput) avatarInput.value = dataUrl;
+            syncAvatarPreview();
+            notify('Photo compressed & ready. Click Save Profile.');
+          };
+          img.src = String(reader.result || '');
+        };
+        reader.readAsDataURL(file);
+      });
+
       const loadAll = async () => {
         state = await api('/api/admin/bootstrap');
         const pf = document.getElementById('profile-form');
@@ -369,6 +430,7 @@ export function renderAdminHtml({ authenticated, username = '' }) {
           for (const [k, v] of Object.entries(state.profile)) {
             if (pf.elements[k]) pf.elements[k].value = v ?? '';
           }
+          syncAvatarPreview();
         }
         renderResume();
         renderProjects();
