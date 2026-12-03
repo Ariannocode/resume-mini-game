@@ -364,8 +364,8 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
             </div>
           </div>
           ${bio
-            .split(/\n{2,}/)
-            .map((p) => p.trim())
+            .split(/(?:\\n){2,}|\n{2,}/)
+            .map((p) => p.replace(/\\n/g, ' ').trim())
             .filter(Boolean)
             .map((p) => `<p class="about-bio">${escapeHtml(p)}</p>`)
             .join('')}
