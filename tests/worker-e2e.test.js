@@ -503,7 +503,7 @@ test('E2E (1): Edge SSR bilingual pages, project detail/404, SEO discovery endpo
   assert.equal(llmsRes.status, 200);
   assert.match(llmsRes.headers.get('Content-Type') || '', /text\/plain/);
   const llmsTxt = await llmsRes.text();
-  assert.match(llmsTxt, /# Arian \(آرین\)/);
+  assert.match(llmsTxt, /# Arian Naseri \(آرین ناصری\)/);
   assert.match(llmsTxt, /Pixel Portfolio \+ Packet Hero/);
   assert.match(llmsTxt, new RegExp(`${ORIGIN}/en/projects/packet-hero-portfolio`));
   assert.doesNotMatch(llmsTxt, new RegExp(SECRET_ADMIN_PATH));
@@ -515,13 +515,13 @@ test('E2E (1): Edge SSR bilingual pages, project detail/404, SEO discovery endpo
   const ogEnSvg = await ogEnRes.text();
   assert.match(ogEnSvg, /<svg/);
   assert.match(ogEnSvg, /BUG NINJA \/\/ DEVELOPER PORTFOLIO/);
-  assert.match(ogEnSvg, />Arian</);
+  assert.match(ogEnSvg, />Arian Naseri</);
 
   const ogFaRes = await worker.fetch(makeRequest('/og-card.svg?lang=fa'), env);
   assert.equal(ogFaRes.status, 200);
   const ogFaSvg = await ogFaRes.text();
   assert.match(ogFaSvg, /direction="rtl"/);
-  assert.match(ogFaSvg, />آرین</);
+  assert.match(ogFaSvg, />آرین ناصری</);
 
   // Static asset pass-through & unknown route 404
   const cssRes = await worker.fetch(makeRequest('/css/main.css'), env);
@@ -733,7 +733,7 @@ test('E2E (3): Hidden admin gate, 2FA login + TOTP, bootstrap, profile update, C
     assert.equal(bootstrapRes.status, 200);
     assert.equal(bootstrapRes.headers.get('X-Robots-Tag'), 'noindex, nofollow, noarchive');
     const bootstrapData = await bootstrapRes.json();
-    assert.equal(bootstrapData.profile.display_name_en, 'Arian');
+    assert.equal(bootstrapData.profile.display_name_en, 'Arian Naseri');
     assert.equal(bootstrapData.projects.length, 1);
     assert.ok(Array.isArray(bootstrapData.auditLogs));
     assert.ok(bootstrapData.auditLogs.some((log) => log.action === 'ADMIN_LOGIN' && log.status === 'SUCCESS'));
@@ -778,7 +778,7 @@ test('E2E (3): Hidden admin gate, 2FA login + TOTP, bootstrap, profile update, C
     const updatedEnHtml = await updatedEnRes.text();
     assert.match(updatedEnHtml, /Arian Updated/);
     assert.match(updatedEnHtml, /Edge Systems Architect/);
-    assert.match(updatedEnHtml, /data-theme="retro-gb"/);
+    assert.match(updatedEnHtml, /data-theme="cyber"/);
 
     // 7. CSRF protection: PUT /api/admin/profile WITHOUT Origin (or Referer) -> 403
     const csrfMissingRes = await worker.fetch(
