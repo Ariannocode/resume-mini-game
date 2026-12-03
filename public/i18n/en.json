@@ -15,5 +15,7 @@
   "submitting": "SAVING SCORE...",
   "submitSuccess": "SCORE SAVED!",
   "submitError": "FAILED TO SAVE. RETRY.",
+  "nameRequired": "PLEASE ENTER YOUR NAME.",
+  "deviceLocked": "THIS DEVICE IS ALREADY REGISTERED AS \"{name}\".",
   "emptyLeaderboard": "NO SCORES RECORDED YET."
 }

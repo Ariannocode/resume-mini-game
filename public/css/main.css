@@ -913,9 +913,89 @@ body.js-views-ready .view.active {
 }
 
 .game-subtitle {
-  margin: 0 0 18px;
+  margin: 0 0 14px;
   font-size: 0.85rem;
   color: var(--muted);
+}
+
+.game-helper {
+  display: grid;
+  gap: 8px;
+  margin-block-end: 14px;
+  text-align: start;
+}
+
+.helper-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--surface-2);
+  border: 2px solid var(--border);
+}
+
+.helper-hit {
+  border-inline-start: 4px solid var(--mint);
+}
+
+.helper-avoid {
+  border-inline-start: 4px solid var(--crimson);
+}
+
+.helper-icons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.helper-sprite {
+  width: 24px;
+  height: 24px;
+  image-rendering: pixelated;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  padding: 2px;
+}
+
+.helper-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
+.helper-hit .helper-text strong {
+  color: var(--mint);
+}
+
+.helper-avoid .helper-text strong {
+  color: var(--crimson);
+}
+
+.helper-text span {
+  color: var(--muted);
+}
+
+.game-helper-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 14px;
+  margin-block-start: 8px;
+  padding: 6px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.strip-hit {
+  color: var(--mint);
+}
+
+.strip-avoid {
+  color: var(--crimson);
 }
 
 .gameover-card {
@@ -967,16 +1047,6 @@ body.js-views-ready .view.active {
 
 .score-form input[type="text"]::placeholder {
   color: var(--muted);
-}
-
-.anon-check {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-size: 0.84rem;
-  color: var(--muted);
-  cursor: pointer;
 }
 
 .form-msg {

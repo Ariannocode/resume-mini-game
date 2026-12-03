@@ -90,6 +90,7 @@ CREATE TABLE IF NOT EXISTS scores (
     threats_blocked INTEGER NOT NULL DEFAULT 0,
     max_combo INTEGER NOT NULL DEFAULT 0,
     client_lang TEXT NOT NULL DEFAULT 'fa',
+    device_hash TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -125,6 +126,7 @@ CREATE TABLE IF NOT EXISTS game_nonces (
 
 -- Performance & Free-Tier Read Optimization Indexes
 CREATE INDEX IF NOT EXISTS idx_scores_leaderboard ON scores(game_id, score DESC, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_scores_device ON scores(game_id, device_hash);
 CREATE INDEX IF NOT EXISTS idx_visits_date_path ON visits(visited_at, path, lang);
 CREATE INDEX IF NOT EXISTS idx_projects_sort ON projects(sort_order ASC);
 CREATE INDEX IF NOT EXISTS idx_resume_sort ON resume(section_type, sort_order ASC);

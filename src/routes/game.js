@@ -1,5 +1,5 @@
 import { SITE_CONFIG } from '../../site.config.js';
-import { fromBase64Url, randomHex, signHmacSha256, toBase64Url, verifyHmacSha256 } from '../auth/crypto.js';
+import { fromBase64Url, randomHex, sha256Hex, signHmacSha256, toBase64Url, verifyHmacSha256 } from '../auth/crypto.js';
 import { checkRateLimit, getClientIp, jsonResponse } from '../config/security.js';
 import { getTopScores } from '../data/store.js';
 
@@ -67,13 +67,36 @@ export function validateScoreSubmission({ score, wave, threatsBlocked, maxCombo,
   return null;
 }
 
-export function sanitizePlayerName(rawName, isAnonymous) {
+export function sanitizePlayerName(rawName, isAnonymous = false) {
   if (isAnonymous) return 'Anonymous';
   const cleaned = String(rawName || '')
     .replace(/[\u0000-\u001f\u007f<>]/g, '')
     .trim()
     .slice(0, 20);
-  return cleaned || 'Anonymous';
+  return cleaned;
+}
+
+function readDeviceCookie(request) {
+  const cookieHeader = request.headers.get('Cookie') || '';
+  const match = cookieHeader.match(/(?:^|;\s*)bh_did=([A-Za-z0-9_-]{8,64})/);
+  return match ? match[1] : '';
+}
+
+function sanitizeDeviceId(raw) {
+  const val = String(raw || '').trim();
+  return /^[A-Za-z0-9_-]{8,64}$/.test(val) ? val : '';
+}
+
+async function resolveDeviceIdentity(request, bodyDeviceId, secret) {
+  const clientDid = sanitizeDeviceId(bodyDeviceId) || readDeviceCookie(request);
+  if (clientDid) {
+    const hash = await sha256Hex(`did:${clientDid}:${secret}`);
+    return { deviceId: clientDid, deviceHash: hash.slice(0, 32) };
+  }
+  const ip = getClientIp(request);
+  const ua = (request.headers.get('User-Agent') || '').slice(0, 120);
+  const hash = await sha256Hex(`ipua:${ip}:${ua}:${secret}`);
+  return { deviceId: '', deviceHash: hash.slice(0, 32) };
 }
 
 export async function handleGameApi(request, env, pathname) {
@@ -130,7 +153,6 @@ export async function handleGameApi(request, env, pathname) {
     const wave = Number(body.wave ?? 1);
     const threatsBlocked = Number(body.bugsSliced ?? body.threatsBlocked ?? 0);
     const maxCombo = Number(body.maxCombo ?? 0);
-    const isAnonymous = Boolean(body.isAnonymous);
     const clientLang = body.lang === 'en' ? 'en' : 'fa';
 
     const validationErr = validateScoreSubmission({
@@ -144,11 +166,35 @@ export async function handleGameApi(request, env, pathname) {
       return jsonResponse({ error: validationErr }, 400);
     }
 
-    const playerName = sanitizePlayerName(body.playerName, isAnonymous);
-    const finalAnon = isAnonymous || playerName === 'Anonymous' ? 1 : 0;
+    const playerName = sanitizePlayerName(body.playerName, false);
+    if (!playerName) {
+      return jsonResponse({ error: 'Player name is required', code: 'NAME_REQUIRED' }, 400);
+    }
 
     if (!env.DB) {
       return jsonResponse({ error: 'Database not configured' }, 503);
+    }
+
+    const { deviceId, deviceHash } = await resolveDeviceIdentity(request, body.deviceId, tokenSecret);
+
+    // Enforce one participant name per device
+    const existingDevice = await env.DB.prepare(
+      `SELECT player_name FROM scores
+       WHERE game_id = ? AND device_hash = ?
+       ORDER BY id ASC LIMIT 1`
+    )
+      .bind(SITE_CONFIG.gameId, deviceHash)
+      .first();
+
+    if (existingDevice && existingDevice.player_name && existingDevice.player_name.toLowerCase() !== playerName.toLowerCase()) {
+      return jsonResponse(
+        {
+          error: `Device already registered as "${existingDevice.player_name}"`,
+          code: 'DEVICE_NAME_LOCKED',
+          lockedName: existingDevice.player_name
+        },
+        409
+      );
     }
 
     // Consume single-use nonce in D1 to prevent replay without touching KV write quota
@@ -161,14 +207,19 @@ export async function handleGameApi(request, env, pathname) {
     }
 
     await env.DB.prepare(
-      `INSERT INTO scores (game_id, player_name, is_anonymous, score, wave_reached, threats_blocked, max_combo, client_lang)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO scores (game_id, player_name, is_anonymous, score, wave_reached, threats_blocked, max_combo, client_lang, device_hash)
+       VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?)`
     )
-      .bind(SITE_CONFIG.gameId, playerName, finalAnon, score, wave, threatsBlocked, maxCombo, clientLang)
+      .bind(SITE_CONFIG.gameId, playerName, score, wave, threatsBlocked, maxCombo, clientLang, deviceHash)
       .run();
 
     const scores = await getTopScores(env, SITE_CONFIG.gameId, 10);
-    return jsonResponse({ ok: true, playerName, score, scores }, 201);
+    const headers = {};
+    if (deviceId) {
+      const isHttps = new URL(request.url).protocol === 'https:';
+      headers['Set-Cookie'] = `bh_did=${deviceId}; Path=/; Max-Age=31536000; SameSite=Lax${isHttps ? '; Secure' : ''}`;
+    }
+    return jsonResponse({ ok: true, playerName, score, scores }, 201, headers);
   }
 
   return null;

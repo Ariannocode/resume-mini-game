@@ -12,7 +12,8 @@ import {
   sanitizeAvatarData,
   sanitizeUrl
 } from '../config/security.js';
-import { getTopScores, invalidatePortfolioCache, safeParseArray } from '../data/store.js';
+import { getAdminScores, invalidatePortfolioCache, safeParseArray } from '../data/store.js';
+import { sanitizePlayerName } from './game.js';
 import { renderAdminHtml } from '../admin-ui/template.js';
 
 const DUMMY_PBKDF2_SALT = '00000000000000000000000000000000';
@@ -248,12 +249,12 @@ export async function handleAdminRoutes(request, env, pathname) {
 
   // Bootstrap all dashboard data
   if (request.method === 'GET' && pathname === '/api/admin/bootstrap') {
-    const [profile, resumeRes, projectsRes, linksRes, scores, visitSummary, topPaths, auditRes] = await Promise.all([
+    const [profile, resumeRes, projectsRes, linksRes, adminScores, visitSummary, topPaths, auditRes] = await Promise.all([
       env.DB.prepare('SELECT * FROM site_profile WHERE id = 1').first(),
       env.DB.prepare('SELECT * FROM resume ORDER BY sort_order ASC, id ASC').all(),
       env.DB.prepare('SELECT * FROM projects ORDER BY sort_order ASC, id ASC').all(),
       env.DB.prepare('SELECT * FROM links ORDER BY sort_order ASC, id ASC').all(),
-      getTopScores(env, SITE_CONFIG.gameId, 25),
+      getAdminScores(env, SITE_CONFIG.gameId, { limit: 200, offset: 0 }),
       env.DB.prepare(
         `SELECT COUNT(*) AS total_visits, COUNT(DISTINCT visitor_hash) AS unique_daily_visitors,
                 SUM(CASE WHEN lang = 'fa' THEN 1 ELSE 0 END) AS fa_visits,
@@ -275,7 +276,8 @@ export async function handleAdminRoutes(request, env, pathname) {
         resume: resumeRes?.results || [],
         projects: (projectsRes?.results || []).map((p) => ({ ...p, tech_stack_list: safeParseArray(p.tech_stack) })),
         links: linksRes?.results || [],
-        scores,
+        scores: adminScores.scores,
+        scoresTotal: adminScores.total,
         stats: {
           summary: visitSummary || { total_visits: 0, unique_daily_visitors: 0, fa_visits: 0, en_visits: 0 },
           topPaths: topPaths?.results || []
@@ -580,13 +582,106 @@ export async function handleAdminRoutes(request, env, pathname) {
     }
   }
 
-  // Leaderboard Moderation (Delete spam score only - NO game settings)
+function parseAdminScoreBody(body) {
+  const playerName = sanitizePlayerName(body.player_name ?? body.playerName, false);
+  const score = Number(body.score);
+  const waveReached = Number(body.wave_reached ?? body.wave ?? 1);
+  const threatsBlocked = Number(body.threats_blocked ?? body.threatsBlocked ?? 0);
+  const maxCombo = Number(body.max_combo ?? body.maxCombo ?? 0);
+  const clientLang = body.client_lang === 'en' ? 'en' : 'fa';
+
+  if (!playerName) return { error: 'player_name is required' };
+  if (!Number.isInteger(score) || score < 0 || score > 50000) {
+    return { error: 'score must be an integer between 0 and 50000' };
+  }
+  if (!Number.isInteger(waveReached) || waveReached < 1 || waveReached > 100) {
+    return { error: 'wave_reached must be an integer between 1 and 100' };
+  }
+  if (!Number.isInteger(threatsBlocked) || threatsBlocked < 0 || threatsBlocked > 5000) {
+    return { error: 'threats_blocked must be an integer between 0 and 5000' };
+  }
+  if (!Number.isInteger(maxCombo) || maxCombo < 0 || maxCombo > 500) {
+    return { error: 'max_combo must be an integer between 0 and 500' };
+  }
+  return {
+    data: { playerName, score, waveReached, threatsBlocked, maxCombo, clientLang }
+  };
+}
+
+  // Leaderboard Management (List all, Manual Create/Edit, Delete)
+  if (pathname === '/api/admin/scores' && request.method === 'GET') {
+    const url = new URL(request.url);
+    const limit = Number(url.searchParams.get('limit') || 200);
+    const offset = Number(url.searchParams.get('offset') || 0);
+    const search = url.searchParams.get('q') || '';
+    const result = await getAdminScores(env, SITE_CONFIG.gameId, { limit, offset, search });
+    return jsonResponse(result, 200, adminSecurityHeaders());
+  }
+
+  if (pathname === '/api/admin/scores' && request.method === 'POST') {
+    const body = await request.json().catch(() => null);
+    if (!isPlainObject(body)) return jsonResponse({ error: 'Invalid JSON' }, 400, adminSecurityHeaders());
+
+    const parsed = parseAdminScoreBody(body);
+    if (parsed.error) return jsonResponse({ error: parsed.error }, 400, adminSecurityHeaders());
+    const { playerName, score, waveReached, threatsBlocked, maxCombo, clientLang } = parsed.data;
+
+    const res = await env.DB.prepare(
+      `INSERT INTO scores (game_id, player_name, is_anonymous, score, wave_reached, threats_blocked, max_combo, client_lang, device_hash)
+       VALUES (?, ?, 0, ?, ?, ?, ?, ?, NULL)`
+    )
+      .bind(SITE_CONFIG.gameId, playerName, score, waveReached, threatsBlocked, maxCombo, clientLang)
+      .run();
+
+    const newId = res?.meta?.last_row_id || null;
+    await writeAuditLog(env, {
+      userId: session.sub,
+      action: 'CREATE_SCORE',
+      targetTable: 'scores',
+      targetId: newId,
+      status: 'SUCCESS',
+      ip,
+      details: `${playerName}:${score}`
+    });
+    return jsonResponse({ ok: true, id: newId }, 201, adminSecurityHeaders());
+  }
+
   const scoreMatch = pathname.match(/^\/api\/admin\/scores\/(\d+)$/);
-  if (scoreMatch && request.method === 'DELETE') {
+  if (scoreMatch) {
     const id = Number(scoreMatch[1]);
-    await env.DB.prepare('DELETE FROM scores WHERE id = ?').bind(id).run();
-    await writeAuditLog(env, { userId: session.sub, action: 'DELETE_SCORE', targetTable: 'scores', targetId: id, status: 'SUCCESS', ip });
-    return jsonResponse({ ok: true }, 200, adminSecurityHeaders());
+    if (request.method === 'PUT') {
+      const body = await request.json().catch(() => null);
+      if (!isPlainObject(body)) return jsonResponse({ error: 'Invalid JSON' }, 400, adminSecurityHeaders());
+
+      const parsed = parseAdminScoreBody(body);
+      if (parsed.error) return jsonResponse({ error: parsed.error }, 400, adminSecurityHeaders());
+      const { playerName, score, waveReached, threatsBlocked, maxCombo, clientLang } = parsed.data;
+
+      await env.DB.prepare(
+        `UPDATE scores
+         SET player_name = ?, is_anonymous = 0, score = ?, wave_reached = ?, threats_blocked = ?, max_combo = ?, client_lang = ?
+         WHERE id = ?`
+      )
+        .bind(playerName, score, waveReached, threatsBlocked, maxCombo, clientLang, id)
+        .run();
+
+      await writeAuditLog(env, {
+        userId: session.sub,
+        action: 'UPDATE_SCORE',
+        targetTable: 'scores',
+        targetId: id,
+        status: 'SUCCESS',
+        ip,
+        details: `${playerName}:${score}`
+      });
+      return jsonResponse({ ok: true }, 200, adminSecurityHeaders());
+    }
+
+    if (request.method === 'DELETE') {
+      await env.DB.prepare('DELETE FROM scores WHERE id = ?').bind(id).run();
+      await writeAuditLog(env, { userId: session.sub, action: 'DELETE_SCORE', targetTable: 'scores', targetId: id, status: 'SUCCESS', ip });
+      return jsonResponse({ ok: true }, 200, adminSecurityHeaders());
+    }
   }
 
   return jsonResponse({ error: 'Admin endpoint not found' }, 404, adminSecurityHeaders());

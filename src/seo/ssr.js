@@ -31,7 +31,10 @@ const UI_TEXT = {
     gameOverTitle: 'پایان بازی',
     finalScoreLabel: 'امتیاز نهایی',
     namePlaceholder: 'نام شما_',
-    anonLabel: 'ثبت به‌صورت ناشناس',
+    helperHitTitle: 'بزن (+۱۰)',
+    helperHitDesc: 'باگ قرمز، هشدار، رعد گلیچ',
+    helperAvoidTitle: 'نزن (-۱ جان)',
+    helperAvoidDesc: 'کد سالم (Python، PHP، </>، Django)',
     submitScoreBtn: 'ثبت امتیاز',
     leaderboardTitle: 'جدول برترین‌ها',
     notFoundTitle: 'پروژه پیدا نشد (404)',
@@ -66,7 +69,10 @@ const UI_TEXT = {
     gameOverTitle: 'GAME OVER',
     finalScoreLabel: 'FINAL SCORE',
     namePlaceholder: 'ENTER NAME_',
-    anonLabel: 'SUBMIT ANONYMOUSLY',
+    helperHitTitle: 'SLASH (+10)',
+    helperHitDesc: 'Red Bug, Warning, Glitch Zap',
+    helperAvoidTitle: 'AVOID (-1 ♥)',
+    helperAvoidDesc: 'Healthy Code (Python, PHP, </>, Django)',
     submitScoreBtn: 'SUBMIT SCORE',
     leaderboardTitle: 'TOP SCORES',
     notFoundTitle: 'Project Not Found (404)',
@@ -460,9 +466,38 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
               <div class="overlay-card">
                 <h2 id="game-heading" class="game-title">${escapeHtml(t.gameTitle)}</h2>
                 <p class="game-subtitle">${escapeHtml(t.gameSubtitle)}</p>
+                <div class="game-helper" aria-label="${escapeHtml(t.gameTitle)}">
+                  <div class="helper-row helper-hit">
+                    <div class="helper-icons">
+                      <canvas class="helper-sprite" data-sprite="bug" width="24" height="24" aria-hidden="true"></canvas>
+                      <canvas class="helper-sprite" data-sprite="warning" width="24" height="24" aria-hidden="true"></canvas>
+                      <canvas class="helper-sprite" data-sprite="zap" width="24" height="24" aria-hidden="true"></canvas>
+                    </div>
+                    <div class="helper-text">
+                      <strong>${escapeHtml(t.helperHitTitle)}</strong>
+                      <span>${escapeHtml(t.helperHitDesc)}</span>
+                    </div>
+                  </div>
+                  <div class="helper-row helper-avoid">
+                    <div class="helper-icons">
+                      <canvas class="helper-sprite" data-sprite="python" width="24" height="24" aria-hidden="true"></canvas>
+                      <canvas class="helper-sprite" data-sprite="php" width="24" height="24" aria-hidden="true"></canvas>
+                      <canvas class="helper-sprite" data-sprite="codeTag" width="24" height="24" aria-hidden="true"></canvas>
+                      <canvas class="helper-sprite" data-sprite="django" width="24" height="24" aria-hidden="true"></canvas>
+                    </div>
+                    <div class="helper-text">
+                      <strong>${escapeHtml(t.helperAvoidTitle)}</strong>
+                      <span>${escapeHtml(t.helperAvoidDesc)}</span>
+                    </div>
+                  </div>
+                </div>
                 <button type="button" class="pixel-btn btn-mint btn-lg" id="btn-start-game">${escapeHtml(t.startBtn)}</button>
               </div>
             </div>
+          </div>
+          <div class="game-helper-strip" aria-hidden="true">
+            <span class="strip-hit">✓ ${escapeHtml(t.helperHitTitle)}: ${escapeHtml(t.helperHitDesc)}</span>
+            <span class="strip-avoid">✕ ${escapeHtml(t.helperAvoidTitle)}: ${escapeHtml(t.helperAvoidDesc)}</span>
           </div>
         </div>
 
@@ -471,11 +506,7 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
             <h3 class="gameover-title">${escapeHtml(t.gameOverTitle)}</h3>
             <p class="final-score-line">${escapeHtml(t.finalScoreLabel)}: <strong id="final-score-val">0</strong></p>
             <form id="score-form" class="score-form">
-              <input type="text" id="player-name-input" maxlength="20" placeholder="${escapeHtml(t.namePlaceholder)}" autocomplete="off" />
-              <label class="anon-check">
-                <input type="checkbox" id="anon-checkbox" />
-                <span>${escapeHtml(t.anonLabel)}</span>
-              </label>
+              <input type="text" id="player-name-input" maxlength="20" placeholder="${escapeHtml(t.namePlaceholder)}" autocomplete="off" required />
               <p class="form-msg" id="score-form-msg" role="status"></p>
               <div class="gameover-actions">
                 <button type="submit" class="pixel-btn btn-mint" id="btn-submit-score">${escapeHtml(t.submitScoreBtn)}</button>
