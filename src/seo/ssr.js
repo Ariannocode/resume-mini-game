@@ -6,16 +6,17 @@ const UI_TEXT = {
     backBtn: 'بازگشت <',
     langSwitch: 'EN',
     langSwitchLabel: 'EN — Switch to English',
-    homeSubtitle: 'وب‌سایت رزومه',
+    homeSubtitle: 'رزومه تعاملی // آرکید',
     menuAbout: 'درباره من',
     menuProjects: 'پروژه‌ها',
-    menuGame: 'شروع بازی',
+    menuGame: 'شکار باگ‌ها (باگ نینجا)',
     menuConnect: 'ارتباط با من',
     menuRepo: 'مخزن گیت‌هاب',
     printCta: 'چاپ / خروجی PDF',
     expTitle: 'سوابق شغلی',
     eduTitle: 'تحصیلات',
     skillTitle: 'مهارت‌های فنی',
+    langTitle: 'زبان‌ها',
     projectsTitle: 'پروژه‌ها',
     viewProject: 'جزئیات پروژه',
     repoLink: 'سورس کد',
@@ -36,7 +37,16 @@ const UI_TEXT = {
     helperAvoidTitle: 'نزن (-۱ جان)',
     helperAvoidDesc: 'کد سالم (Python، PHP، </>، Django)',
     submitScoreBtn: 'ثبت امتیاز',
+    shareScoreBtn: 'اشتراک رکورد',
     leaderboardTitle: 'جدول برترین‌ها',
+    afterTopBtn: 'رتبه‌های ۱۱ به بعد',
+    loadMoreBtn: 'مشاهده رتبه‌های بیشتر',
+    noAfterTopYet: 'هنوز امتیازی در رتبه‌های ۱۱ به بعد ثبت نشده است.',
+    bugTeaserCta: 'باگ‌ها فرار کردن! شکارشون کن >',
+    bugTeaserAria: 'ورود به مینی‌گیم باگ نینجا و شکار باگ‌ها',
+    bugHopperLabel1: 'شکار باگ قرمز — شروع بازی',
+    bugHopperLabel2: 'شکار باگ هشدار — شروع بازی',
+    bugHopperLabel3: 'شکار رعد گلیچ — شروع بازی',
     notFoundTitle: 'پروژه پیدا نشد (404)',
     notFoundBody: 'پروژه مورد نظر در حال حاضر موجود نیست.'
   },
@@ -44,16 +54,17 @@ const UI_TEXT = {
     backBtn: '< BACK',
     langSwitch: 'فا',
     langSwitchLabel: 'فا — تغییر به فارسی',
-    homeSubtitle: 'RESUME WEBSITE',
+    homeSubtitle: 'INTERACTIVE RESUME // ARCADE',
     menuAbout: 'ABOUT ME',
     menuProjects: 'PROJECTS',
-    menuGame: 'PLAY A GAME',
+    menuGame: 'PLAY BUG NINJA',
     menuConnect: "LET'S CONNECT",
     menuRepo: 'GITHUB REPOSITORY',
     printCta: 'PRINT / SAVE PDF',
     expTitle: 'EXPERIENCE',
     eduTitle: 'EDUCATION',
     skillTitle: 'SKILLS',
+    langTitle: 'LANGUAGES',
     projectsTitle: 'PROJECTS',
     viewProject: 'DETAILS',
     repoLink: 'SOURCE CODE',
@@ -74,11 +85,129 @@ const UI_TEXT = {
     helperAvoidTitle: 'AVOID (-1 ♥)',
     helperAvoidDesc: 'Healthy Code (Python, PHP, </>, Django)',
     submitScoreBtn: 'SUBMIT SCORE',
+    shareScoreBtn: 'SHARE SCORE',
     leaderboardTitle: 'TOP SCORES',
+    afterTopBtn: 'RANKS #11+',
+    loadMoreBtn: 'LOAD MORE RANKS',
+    noAfterTopYet: 'No ranks #11+ recorded yet.',
+    bugTeaserCta: 'BUGS ESCAPED! CLICK TO PLAY >',
+    bugTeaserAria: 'Play Bug Ninja pixel arcade mini-game',
+    bugHopperLabel1: 'Catch red bug — Play Bug Ninja',
+    bugHopperLabel2: 'Catch warning bug — Play Bug Ninja',
+    bugHopperLabel3: 'Catch glitch zap — Play Bug Ninja',
     notFoundTitle: 'Project Not Found (404)',
     notFoundBody: 'The requested project could not be located.'
   }
 };
+
+const DEFAULT_LANGUAGES = [
+  {
+    code: 'fa',
+    name_fa: 'فارسی',
+    name_en: 'Persian (Farsi)',
+    level_fa: 'زبان مادری',
+    level_en: 'Native',
+    proficiency: 100
+  },
+  {
+    code: 'en',
+    name_fa: 'انگلیسی',
+    name_en: 'English',
+    level_fa: 'مسلط (C1)',
+    level_en: 'Fluent (C1)',
+    proficiency: 85
+  }
+];
+
+const BUG_SPRITE_PALETTE = {
+  R: '#F05252',
+  K: '#7F1D1D',
+  Y: '#FCD34D',
+  A: '#B45309',
+  C: '#76E4F7',
+  V: '#0D111A',
+  W: '#F3F6FA'
+};
+
+const HOME_BUG_MATRICES = {
+  bug: [
+    '...R........R...',
+    '....R......R....',
+    '.....RRRRRR.....',
+    '....RRRRRRRR....',
+    '..RRKKRRRRKKRR..',
+    '.RRKWWKKKKWWKRR.',
+    '.RRRRRRRRRRRRRR.',
+    'RRRRKRRRRRRKRRRR',
+    'RR.RRKRRRRKRR.RR',
+    'RR.RRRRRRRRRR.RR',
+    '...RRRRKKRRRR...',
+    '..RR.RRRRRR.RR..',
+    '.RR..RR..RR..RR.',
+    '.....R....R.....',
+    '....R......R....',
+    '................'
+  ],
+  warning: [
+    '.......YY.......',
+    '......YAAY......',
+    '.....YAYYAY.....',
+    '.....YA..AY.....',
+    '....YAYVVYAY....',
+    '....YAYVVYAY....',
+    '...YAYYVVYYAY...',
+    '...YAYYVVYYAY...',
+    '..YAYYYVVYYYAY..',
+    '..YAYYYYYYYYAY..',
+    '.YAYYYYVVYYYYAY.',
+    '.YAYYYYVVYYYYAY.',
+    'YAYYYYYYYYYYYYAY',
+    'YYYYYYYYYYYYYYYY',
+    '.AAAAAAAAAAAAAA.',
+    '................'
+  ],
+  zap: [
+    '.......YYYYYY...',
+    '......YYYYYY....',
+    '.....YYYYYY.....',
+    '....YYYYYY......',
+    '...YYYYYYC......',
+    '..YYYYYYYYYY....',
+    '.YYYYYYYYYYYY...',
+    '....CCCYYYYY....',
+    '......YYYYY.....',
+    '.....YYYYY......',
+    '....YYYYY.......',
+    '...YYYYR........',
+    '..YYYY..........',
+    '.YYY............',
+    '.Y..............',
+    '................'
+  ]
+};
+
+function renderPixelMatrixSvg(rows, className = 'bug-sprite') {
+  const rects = [];
+  for (let y = 0; y < rows.length; y++) {
+    const row = rows[y];
+    let x = 0;
+    while (x < row.length) {
+      const ch = row[x];
+      const fill = BUG_SPRITE_PALETTE[ch];
+      if (!fill) {
+        x++;
+        continue;
+      }
+      let w = 1;
+      while (x + w < row.length && row[x + w] === ch) {
+        w++;
+      }
+      rects.push(`<rect x="${x}" y="${y}" width="${w}" height="1" fill="${fill}"/>`);
+      x += w;
+    }
+  }
+  return `<svg class="${className}" width="32" height="32" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${rects.join('')}</svg>`;
+}
 
 function pickField(row, base, lang) {
   return lang === 'fa' ? row[`${base}_fa`] || row[`${base}_en`] || '' : row[`${base}_en`] || row[`${base}_fa`] || '';
@@ -221,17 +350,92 @@ function renderTimelineItems(items, safeLang) {
     .join('');
 }
 
-export function renderPortfolioHtml({ origin, lang, data, topScores = [], projectSlug = null }) {
+function renderLanguageItems(languages, safeLang) {
+  return languages
+    .map((item) => {
+      const rawName = pickField(item, 'name', safeLang);
+      const rawLevel = pickField(item, 'level', safeLang);
+      const name = escapeHtml(rawName);
+      const level = escapeHtml(rawLevel);
+      const code = escapeHtml(String(item.code || '').trim().toUpperCase());
+      const rawPct = Number(item.proficiency);
+      const pct = Number.isFinite(rawPct) ? Math.max(0, Math.min(100, Math.round(rawPct))) : 100;
+      const ariaLabel = escapeHtml(`${rawName} — ${rawLevel} (${pct}%)`);
+      return `
+              <li class="lang-item">
+                <div class="lang-row">
+                  <span class="lang-name">${name}</span>
+                  ${code ? `<span class="lang-code">${code}</span>` : ''}
+                  <span class="lang-level">${level}</span>
+                </div>
+                <div class="lang-meter" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${ariaLabel}">
+                  <span class="lang-meter-fill" style="width:${pct}%"></span>
+                </div>
+              </li>`;
+    })
+    .join('');
+}
+
+function renderLeaderboardItems(scores, startRank = 1, includeTopClasses = false) {
+  return scores
+    .map((s, idx) => {
+      const rankNum = startRank + idx;
+      const topClass = includeTopClasses && rankNum <= 3 ? ` class="lb-top-${rankNum}"` : '';
+      const wave = Number(s.wave);
+      const waveMeta = Number.isFinite(wave) && wave > 0 ? `<span class="lb-meta">W${wave}</span>` : '';
+      return `
+      <li${topClass}>
+        <span class="lb-rank">${String(rankNum).padStart(2, '0')}</span>
+        <span class="lb-name">${escapeHtml(s.player_name)}</span>
+        ${waveMeta}
+        <strong class="lb-score">${Number(s.score || 0)}</strong>
+      </li>`;
+    })
+    .join('');
+}
+
+export function renderPortfolioHtml({
+  origin,
+  lang,
+  data = {},
+  languages,
+  topScores = [],
+  afterTopScores = [],
+  totalScores,
+  projectSlug = null
+}) {
   const safeLang = lang === 'en' ? 'en' : 'fa';
   const otherLang = safeLang === 'fa' ? 'en' : 'fa';
   const dir = safeLang === 'fa' ? 'rtl' : 'ltr';
   const t = UI_TEXT[safeLang];
-  const { profile, resume, projects, links } = data;
+  const { profile = {}, resume = [], projects = [], links = [] } = data;
+  const fallbackLanguages =
+    Array.isArray(SITE_CONFIG.fallbackLanguages) && SITE_CONFIG.fallbackLanguages.length
+      ? SITE_CONFIG.fallbackLanguages
+      : DEFAULT_LANGUAGES;
+  const resolvedLanguages =
+    Array.isArray(languages) && languages.length
+      ? languages
+      : Array.isArray(data?.languages) && data.languages.length
+        ? data.languages
+        : fallbackLanguages;
 
   const ownerName = pickField(profile, 'display_name', safeLang);
   const headline = pickField(profile, 'headline', safeLang);
   const bio = pickField(profile, 'bio', safeLang);
-  const keywords = pickField(profile, 'seo_keywords', safeLang);
+  const rawKeywords = pickField(profile, 'seo_keywords', safeLang);
+  const mergedKeywords = Array.from(
+    new Set([
+      ...String(rawKeywords || '')
+        .split(',')
+        .map((k) => k.trim())
+        .filter(Boolean),
+      ...resolvedLanguages.map((l) => pickField(l, 'name', safeLang)).filter(Boolean),
+      ...(safeLang === 'fa'
+        ? ['رزومه برنامه‌نویس', 'مینی‌گیم پیکسلی', 'باگ نینجا']
+        : ['Developer Portfolio', 'Pixel Art Arcade', 'Bug Ninja'])
+    ])
+  ).join(', ');
   const activeTheme = SITE_CONFIG.themes.includes(profile.active_theme)
     ? profile.active_theme
     : SITE_CONFIG.defaultTheme;
@@ -255,11 +459,21 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
       ? `${t.notFoundTitle} | ${ownerName}`
       : `${ownerName} — ${headline}`;
 
-  const pageDesc = selectedProject ? pickField(selectedProject, 'summary', safeLang) : bio;
+  const pageDesc = selectedProject
+    ? pickField(selectedProject, 'summary', safeLang)
+    : isProjectNotFound
+      ? t.notFoundBody
+      : bio || headline;
 
   const sameAs = links
     .map((l) => sanitizeUrl(l.url, false))
     .filter((u) => u && !u.startsWith('mailto:'));
+
+  const knowsLanguage = resolvedLanguages.map((l) => ({
+    '@type': 'Language',
+    name: pickField(l, 'name', safeLang),
+    alternateName: String(l.code || '').trim().toLowerCase() || undefined
+  }));
 
   const jsonLd = selectedProject
     ? {
@@ -286,6 +500,7 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
             description: bio,
             jobTitle: headline,
             url: canonicalUrl,
+            knowsLanguage,
             sameAs
           },
           {
@@ -300,6 +515,21 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
             name: `${ownerName} Portfolio`,
             url: origin,
             inLanguage: ['fa', 'en']
+          },
+          {
+            '@type': 'VideoGame',
+            name: safeLang === 'fa' ? SITE_CONFIG.gameTitle.fa : SITE_CONFIG.gameTitle.en,
+            alternateName: safeLang === 'fa' ? 'Bug Ninja' : 'باگ نینجا',
+            description:
+              safeLang === 'fa'
+                ? 'مینی‌گیم آرکید پیکسلی باگ نینجا: باگ‌ها و خطاهای نرم‌افزاری را شکار کنید و از کدهای سالم محافظت نمایید.'
+                : 'Bug Ninja retro pixel-art arcade mini-game: slash escaped software bugs while protecting healthy production code.',
+            applicationCategory: 'GameApplication',
+            operatingSystem: 'Web Browser',
+            genre: 'Arcade',
+            inLanguage: ['fa', 'en'],
+            url: `${origin}/${safeLang}/#game`,
+            author: { '@type': 'Person', name: ownerName }
           }
         ]
       };
@@ -308,17 +538,19 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
   const educations = resume.filter((r) => r.section_type === 'education');
   const skills = resume.filter((r) => r.section_type === 'skill');
 
-  const initialLeaderboardHtml = topScores
-    .slice(0, 10)
-    .map(
-      (s, idx) => `
-      <li>
-        <span class="lb-rank">${String(idx + 1).padStart(2, '0')}</span>
-        <span class="lb-name">${escapeHtml(s.player_name)}</span>
-        <strong class="lb-score">${Number(s.score || 0)}</strong>
-      </li>`
-    )
-    .join('');
+  const topList = topScores.slice(0, 10);
+  const afterList = Array.isArray(afterTopScores) ? afterTopScores : [];
+  const resolvedTotal =
+    Number.isFinite(Number(totalScores)) && Number(totalScores) > 0
+      ? Number(totalScores)
+      : topList.length + afterList.length;
+  const hasMoreAfterTop = resolvedTotal > 10 + afterList.length;
+  const afterCountLabel = afterList.length
+    ? ` (${hasMoreAfterTop ? `${afterList.length}+` : afterList.length})`
+    : '';
+
+  const initialLeaderboardHtml = renderLeaderboardItems(topList, 1, true);
+  const afterLeaderboardHtml = renderLeaderboardItems(afterList, 11, false);
 
   const topBarHtml = projectSlug
     ? `
@@ -351,6 +583,21 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
           <button type="button" class="pixel-menu-btn" data-view="connect"><span>${escapeHtml(t.menuConnect)}</span><span class="menu-arrow" aria-hidden="true">&gt;</span></button>
           <a class="pixel-menu-btn is-external" href="${escapeHtml(SITE_CONFIG.repoUrl)}" target="_blank" rel="noopener noreferrer"><span>${escapeHtml(t.menuRepo)}</span><span class="menu-arrow" aria-hidden="true">&gt;</span></a>
         </nav>
+        <div class="home-bug-stage" id="home-bug-stage">
+          <button type="button" class="bug-hopper bug-hopper-1" data-view="game" aria-label="${escapeHtml(t.bugHopperLabel1)}">
+            ${renderPixelMatrixSvg(HOME_BUG_MATRICES.bug, 'bug-sprite')}
+            <span class="bug-shadow" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="bug-hopper bug-hopper-2" data-view="game" aria-label="${escapeHtml(t.bugHopperLabel2)}">
+            ${renderPixelMatrixSvg(HOME_BUG_MATRICES.warning, 'bug-sprite')}
+            <span class="bug-shadow" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="bug-hopper bug-hopper-3" data-view="game" aria-label="${escapeHtml(t.bugHopperLabel3)}">
+            ${renderPixelMatrixSvg(HOME_BUG_MATRICES.zap, 'bug-sprite')}
+            <span class="bug-shadow" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="bug-teaser-pill" data-view="game" aria-label="${escapeHtml(t.bugTeaserAria)}">${escapeHtml(t.bugTeaserCta)}</button>
+        </div>
         <footer class="home-footer">
           <span>v1.0</span>
         </footer>
@@ -380,6 +627,13 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
         <div class="pixel-card about-section-card">
           <h3 class="card-heading">${escapeHtml(t.skillTitle)}</h3>
           <div class="skill-chips">${renderSkillChips(skills, safeLang)}</div>
+        </div>
+
+        <div class="pixel-card about-section-card about-languages-card">
+          <h3 class="card-heading">${escapeHtml(t.langTitle)}</h3>
+          <ul class="lang-grid">
+            ${renderLanguageItems(resolvedLanguages, safeLang)}
+          </ul>
         </div>
 
         <div class="pixel-card about-section-card">
@@ -511,6 +765,7 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
               <div class="gameover-actions">
                 <button type="submit" class="pixel-btn btn-mint" id="btn-submit-score">${escapeHtml(t.submitScoreBtn)}</button>
                 <button type="button" class="pixel-btn btn-secondary" id="btn-play-again">${escapeHtml(t.playAgainBtn)}</button>
+                <button type="button" class="pixel-btn btn-mini hidden" id="btn-share-score">${escapeHtml(t.shareScoreBtn)}</button>
               </div>
             </form>
           </div>
@@ -519,9 +774,21 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
             <div class="lb-head">
               <h3>${escapeHtml(t.leaderboardTitle)}</h3>
             </div>
+            <div id="player-rank-banner" class="player-rank-banner hidden" role="status"></div>
             <ol class="leaderboard-list" id="leaderboard-list">
               ${initialLeaderboardHtml || '<li class="lb-empty">---</li>'}
             </ol>
+            <div id="leaderboard-after-section" class="lb-after-section">
+              <button type="button" id="btn-toggle-after-top" class="pixel-btn btn-mini lb-after-toggle" aria-expanded="false" aria-controls="leaderboard-after-wrap">
+                <span>${escapeHtml(t.afterTopBtn)}</span><span id="after-top-count">${afterCountLabel}</span>
+              </button>
+              <div id="leaderboard-after-wrap" class="lb-after-wrap hidden">
+                <ol class="leaderboard-list leaderboard-after-list" id="leaderboard-after-list" start="11">
+                  ${afterLeaderboardHtml || `<li class="lb-empty">${escapeHtml(t.noAfterTopYet)}</li>`}
+                </ol>
+                <button type="button" id="btn-load-more-scores" class="pixel-btn btn-mini lb-load-more${hasMoreAfterTop ? '' : ' hidden'}">${escapeHtml(t.loadMoreBtn)}</button>
+              </div>
+            </div>
           </aside>
         </div>
       </section>
@@ -534,23 +801,27 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>${escapeHtml(pageTitle)}</title>
   <meta name="description" content="${escapeHtml(pageDesc)}" />
-  <meta name="keywords" content="${escapeHtml(keywords)}" />
+  <meta name="keywords" content="${escapeHtml(mergedKeywords)}" />
+  <meta name="robots" content="${isProjectNotFound ? 'noindex, follow' : 'index, follow'}" />
   <meta name="theme-color" content="#0D111A" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
   <link rel="alternate" hreflang="fa" href="${escapeHtml(faAltUrl)}" />
   <link rel="alternate" hreflang="en" href="${escapeHtml(enAltUrl)}" />
   <link rel="alternate" hreflang="x-default" href="${escapeHtml(faAltUrl)}" />
+  <meta property="og:site_name" content="${escapeHtml(ownerName)}" />
   <meta property="og:type" content="${selectedProject ? 'article' : 'profile'}" />
   <meta property="og:title" content="${escapeHtml(pageTitle)}" />
   <meta property="og:description" content="${escapeHtml(pageDesc)}" />
   <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
   <meta property="og:image" content="${escapeHtml(ogImageUrl)}" />
+  <meta property="og:image:alt" content="${escapeHtml(pageTitle)}" />
   <meta property="og:locale" content="${safeLang === 'fa' ? 'fa_IR' : 'en_US'}" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${escapeHtml(pageTitle)}" />
   <meta name="twitter:description" content="${escapeHtml(pageDesc)}" />
   <meta name="twitter:image" content="${escapeHtml(ogImageUrl)}" />
+  <meta name="twitter:image:alt" content="${escapeHtml(pageTitle)}" />
   <link rel="preload" href="/fonts/unixel.woff2" as="font" type="font/woff2" crossorigin />${
     safeLang === 'en' ? '\n  <link rel="preload" href="/fonts/silkscreen.woff2" as="font" type="font/woff2" crossorigin />' : ''
   }
