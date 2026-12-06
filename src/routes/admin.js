@@ -31,6 +31,45 @@ function optTrimmedString(val, fallback = '') {
   return typeof val === 'string' ? val.trim() : fallback;
 }
 
+function parseLanguageBody(body) {
+  if (!isPlainObject(body)) return { error: 'Invalid JSON' };
+  const code = optTrimmedString(body.code).toLowerCase();
+  if (code.length < 2 || code.length > 10 || /\s/.test(code)) {
+    return { error: 'code must be 2 to 10 characters' };
+  }
+  if (
+    !isNonEmptyString(body.name_fa) ||
+    !isNonEmptyString(body.name_en) ||
+    !isNonEmptyString(body.level_fa) ||
+    !isNonEmptyString(body.level_en)
+  ) {
+    return { error: 'name_fa, name_en, level_fa, and level_en are required' };
+  }
+  const rawProf = body.proficiency;
+  const proficiency =
+    rawProf === undefined || rawProf === null || rawProf === '' ? 100 : Number(rawProf);
+  if (!Number.isInteger(proficiency) || proficiency < 0 || proficiency > 100) {
+    return { error: 'proficiency must be an integer between 0 and 100' };
+  }
+  const rawSort = body.sort_order;
+  const sortOrder =
+    rawSort === undefined || rawSort === null || rawSort === '' ? 0 : Number(rawSort);
+  if (!Number.isInteger(sortOrder)) {
+    return { error: 'sort_order must be an integer' };
+  }
+  return {
+    data: {
+      code,
+      nameFa: body.name_fa.trim(),
+      nameEn: body.name_en.trim(),
+      levelFa: body.level_fa.trim(),
+      levelEn: body.level_en.trim(),
+      proficiency,
+      sortOrder
+    }
+  };
+}
+
 export function matchesAdminSecretPath(pathname, env) {
   const configured = String(env.ADMIN_SECRET_PATH || '').replace(/^\/+|\/+$/g, '');
   if (!configured) return false;
@@ -249,11 +288,21 @@ export async function handleAdminRoutes(request, env, pathname) {
 
   // Bootstrap all dashboard data
   if (request.method === 'GET' && pathname === '/api/admin/bootstrap') {
-    const [profile, resumeRes, projectsRes, linksRes, adminScores, visitSummary, topPaths, auditRes] = await Promise.all([
+    const fetchLanguages = async () => {
+      try {
+        const res = await env.DB.prepare('SELECT * FROM languages ORDER BY sort_order ASC, id ASC').all();
+        return res?.results || [];
+      } catch {
+        return [];
+      }
+    };
+
+    const [profile, resumeRes, projectsRes, linksRes, languages, adminScores, visitSummary, topPaths, auditRes] = await Promise.all([
       env.DB.prepare('SELECT * FROM site_profile WHERE id = 1').first(),
       env.DB.prepare('SELECT * FROM resume ORDER BY sort_order ASC, id ASC').all(),
       env.DB.prepare('SELECT * FROM projects ORDER BY sort_order ASC, id ASC').all(),
       env.DB.prepare('SELECT * FROM links ORDER BY sort_order ASC, id ASC').all(),
+      fetchLanguages(),
       getAdminScores(env, SITE_CONFIG.gameId, { limit: 200, offset: 0 }),
       env.DB.prepare(
         `SELECT COUNT(*) AS total_visits, COUNT(DISTINCT visitor_hash) AS unique_daily_visitors,
@@ -276,6 +325,7 @@ export async function handleAdminRoutes(request, env, pathname) {
         resume: resumeRes?.results || [],
         projects: (projectsRes?.results || []).map((p) => ({ ...p, tech_stack_list: safeParseArray(p.tech_stack) })),
         links: linksRes?.results || [],
+        languages,
         scores: adminScores.scores,
         scoresTotal: adminScores.total,
         stats: {
@@ -578,6 +628,82 @@ export async function handleAdminRoutes(request, env, pathname) {
       await env.DB.prepare('DELETE FROM links WHERE id = ?').bind(id).run();
       await invalidatePortfolioCache(env);
       await writeAuditLog(env, { userId: session.sub, action: 'DELETE_LINK', targetTable: 'links', targetId: id, status: 'SUCCESS', ip });
+      return jsonResponse({ ok: true }, 200, adminSecurityHeaders());
+    }
+  }
+
+  // Languages CRUD
+  if (pathname === '/api/admin/languages' && request.method === 'POST') {
+    const body = await request.json().catch(() => null);
+    const parsed = parseLanguageBody(body);
+    if (parsed.error) {
+      return jsonResponse({ error: parsed.error }, 400, adminSecurityHeaders());
+    }
+    const { code, nameFa, nameEn, levelFa, levelEn, proficiency, sortOrder } = parsed.data;
+    const res = await env.DB.prepare(
+      `INSERT INTO languages (code, name_fa, name_en, level_fa, level_en, proficiency, sort_order, updated_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+      .bind(code, nameFa, nameEn, levelFa, levelEn, proficiency, sortOrder, session.sub)
+      .run();
+    const newId = res?.meta?.last_row_id ?? null;
+    await invalidatePortfolioCache(env);
+    await writeAuditLog(env, {
+      userId: session.sub,
+      action: 'CREATE_LANGUAGE',
+      targetTable: 'languages',
+      targetId: newId,
+      status: 'SUCCESS',
+      ip,
+      details: `${code}:${proficiency}`
+    });
+    return jsonResponse({ ok: true, id: newId }, 201, adminSecurityHeaders());
+  }
+
+  const langMatch = pathname.match(/^\/api\/admin\/languages\/(\d+)$/);
+  if (langMatch) {
+    const id = Number(langMatch[1]);
+    if (!Number.isInteger(id) || id <= 0) {
+      return jsonResponse({ error: 'Invalid language id' }, 400, adminSecurityHeaders());
+    }
+    if (request.method === 'PUT') {
+      const body = await request.json().catch(() => null);
+      const parsed = parseLanguageBody(body);
+      if (parsed.error) {
+        return jsonResponse({ error: parsed.error }, 400, adminSecurityHeaders());
+      }
+      const { code, nameFa, nameEn, levelFa, levelEn, proficiency, sortOrder } = parsed.data;
+      await env.DB.prepare(
+        `UPDATE languages
+         SET code = ?, name_fa = ?, name_en = ?, level_fa = ?, level_en = ?,
+             proficiency = ?, sort_order = ?, updated_by = ?, updated_at = datetime('now')
+         WHERE id = ?`
+      )
+        .bind(code, nameFa, nameEn, levelFa, levelEn, proficiency, sortOrder, session.sub, id)
+        .run();
+      await invalidatePortfolioCache(env);
+      await writeAuditLog(env, {
+        userId: session.sub,
+        action: 'UPDATE_LANGUAGE',
+        targetTable: 'languages',
+        targetId: id,
+        status: 'SUCCESS',
+        ip,
+        details: `${code}:${proficiency}`
+      });
+      return jsonResponse({ ok: true }, 200, adminSecurityHeaders());
+    }
+    if (request.method === 'DELETE') {
+      await env.DB.prepare('DELETE FROM languages WHERE id = ?').bind(id).run();
+      await invalidatePortfolioCache(env);
+      await writeAuditLog(env, {
+        userId: session.sub,
+        action: 'DELETE_LANGUAGE',
+        targetTable: 'languages',
+        targetId: id,
+        status: 'SUCCESS',
+        ip
+      });
       return jsonResponse({ ok: true }, 200, adminSecurityHeaders());
     }
   }
