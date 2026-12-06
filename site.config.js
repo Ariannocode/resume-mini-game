@@ -21,5 +21,27 @@ export const SITE_CONFIG = {
     seo_keywords_fa: 'آرین ناصری, توسعه‌دهنده بک‌اند, Python, Django, طراحی API, شیراز, Cloudflare Workers, Bug Ninja',
     seo_keywords_en: 'Arian Naseri, Backend Developer, Python, Django, REST API, Shiraz, Cloudflare Workers, Bug Ninja',
     active_theme: 'cyber'
-  }
+  },
+  fallbackLanguages: [
+    {
+      id: 1,
+      code: 'fa',
+      name_fa: 'فارسی',
+      name_en: 'Persian (Farsi)',
+      level_fa: 'زبان مادری',
+      level_en: 'Native',
+      proficiency: 100,
+      sort_order: 1
+    },
+    {
+      id: 2,
+      code: 'en',
+      name_fa: 'انگلیسی',
+      name_en: 'English',
+      level_fa: 'مسلط (حرفه‌ای / C1)',
+      level_en: 'Fluent (Professional / C1)',
+      proficiency: 85,
+      sort_order: 2
+    }
+  ]
 };
