@@ -283,8 +283,32 @@ export function renderAdminHtml({ authenticated, username = '' }) {
     </section>
 
     <section id="tab-scores" class="box tab-pane hidden">
-      <h3>Bug Ninja Leaderboard (View &amp; Spam Moderation Only)</h3>
-      <div class="table-scroll"><table><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Bugs</th><th>Lang</th><th>Action</th></tr></thead><tbody id="scores-tbody"></tbody></table></div>
+      <h3>Bug Ninja Leaderboard (All Participants &amp; Manual Entry)</h3>
+      <form id="score-admin-form" class="grid-3">
+        <input type="hidden" name="id" />
+        <div class="field"><label>Player Name</label><input name="player_name" maxlength="20" required /></div>
+        <div class="field"><label>Score</label><input name="score" type="number" min="0" max="50000" required /></div>
+        <div class="field"><label>Wave</label><input name="wave_reached" type="number" min="1" max="100" value="1" /></div>
+        <div class="field"><label>Bugs Sliced</label><input name="threats_blocked" type="number" min="0" max="5000" value="0" /></div>
+        <div class="field"><label>Max Combo</label><input name="max_combo" type="number" min="0" max="500" value="0" /></div>
+        <div class="field"><label>Lang</label><select name="client_lang"><option value="fa">fa</option><option value="en">en</option></select></div>
+        <div class="row" style="grid-column: 1 / -1">
+          <button class="btn btn-save" type="submit">SAVE SCORE</button>
+          <button class="btn" type="button" id="score-reset">CLEAR</button>
+        </div>
+      </form>
+      <div class="row" style="justify-content: space-between; align-items: center; margin: 14px 0 10px;">
+        <div class="row" style="align-items: center;">
+          <input id="scores-search" type="text" placeholder="Search player..." style="max-width: 220px;" />
+          <button class="btn" type="button" id="scores-search-btn">SEARCH</button>
+          <span id="scores-count" style="font-size: 12px; color: var(--muted);"></span>
+        </div>
+        <div class="row">
+          <button class="btn" type="button" id="scores-prev">PREV</button>
+          <button class="btn" type="button" id="scores-next">NEXT</button>
+        </div>
+      </div>
+      <div class="table-scroll"><table><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Wave</th><th>Bugs</th><th>Combo</th><th>Lang</th><th>Device</th><th>Actions</th></tr></thead><tbody id="scores-tbody"></tbody></table></div>
     </section>
 
     <section id="tab-stats" class="box tab-pane hidden">
@@ -468,8 +492,25 @@ export function renderAdminHtml({ authenticated, username = '' }) {
         }
       });
 
+      let scoresPage = { limit: 200, offset: 0, total: 0, q: '' };
+
+      const loadScores = async (offset = scoresPage.offset) => {
+        const params = new URLSearchParams({
+          limit: String(scoresPage.limit),
+          offset: String(Math.max(0, offset))
+        });
+        if (scoresPage.q) params.set('q', scoresPage.q);
+        const res = await api('/api/admin/scores?' + params.toString());
+        state.scores = res.scores || [];
+        scoresPage.offset = res.offset || 0;
+        scoresPage.total = res.total || state.scores.length;
+        renderScores();
+      };
+
       const loadAll = async () => {
         state = await api('/api/admin/bootstrap');
+        scoresPage.offset = 0;
+        scoresPage.total = state.scoresTotal ?? (state.scores || []).length;
         const pf = document.getElementById('profile-form');
         if (state.profile) {
           for (const [k, v] of Object.entries(state.profile)) {
@@ -500,7 +541,18 @@ export function renderAdminHtml({ authenticated, username = '' }) {
       }
       function renderScores() {
         const tb = document.getElementById('scores-tbody');
-        tb.innerHTML = state.scores.map((s, i) => \`<tr><td>#\${i+1}</td><td>\${esc(s.player_name)}</td><td>\${s.score}</td><td>\${s.threats_blocked}</td><td>\${esc(s.client_lang)}</td><td><button class="btn btn-danger" onclick="delItem('scores',\${s.id})">Remove</button></td></tr>\`).join('');
+        const list = state.scores || [];
+        tb.innerHTML = list.map((s, i) => \`<tr><td>#\${scoresPage.offset + i + 1}</td><td>\${esc(s.player_name)}</td><td>\${s.score}</td><td>\${s.wave_reached ?? 1}</td><td>\${s.threats_blocked ?? 0}</td><td>\${s.max_combo ?? 0}</td><td>\${esc(s.client_lang)}</td><td>\${s.device_hash ? esc(String(s.device_hash).slice(0, 8)) : 'manual'}</td><td><button class="btn" onclick="editScore(\${s.id})">Edit</button> <button class="btn btn-danger" onclick="delItem('scores',\${s.id})">Remove</button></td></tr>\`).join('');
+        const countEl = document.getElementById('scores-count');
+        if (countEl) {
+          const start = list.length ? scoresPage.offset + 1 : 0;
+          const end = scoresPage.offset + list.length;
+          countEl.textContent = \`Showing \${start}-\${end} of \${scoresPage.total}\`;
+        }
+        const prevBtn = document.getElementById('scores-prev');
+        const nextBtn = document.getElementById('scores-next');
+        if (prevBtn) prevBtn.disabled = scoresPage.offset <= 0;
+        if (nextBtn) nextBtn.disabled = scoresPage.offset + list.length >= scoresPage.total;
       }
       function renderStats() {
         const sum = state.stats.summary || {};
@@ -535,6 +587,12 @@ export function renderAdminHtml({ authenticated, username = '' }) {
         const l = state.links.find((x) => x.id === id);
         const f = document.getElementById('link-form');
         for (const [k, v] of Object.entries(l)) if (f.elements[k]) f.elements[k].value = v ?? '';
+      };
+      window.editScore = (id) => {
+        const s = (state.scores || []).find((x) => x.id === id);
+        if (!s) return;
+        const f = document.getElementById('score-admin-form');
+        for (const [k, v] of Object.entries(s)) if (f.elements[k]) f.elements[k].value = v ?? '';
       };
 
       document.getElementById('profile-form').addEventListener('submit', async (e) => {
@@ -583,6 +641,35 @@ export function renderAdminHtml({ authenticated, username = '' }) {
         loadAll();
       });
       document.getElementById('link-reset').addEventListener('click', () => document.getElementById('link-form').reset());
+
+      document.getElementById('score-admin-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const body = Object.fromEntries(new FormData(e.target));
+          const id = body.id;
+          body.score = Number(body.score);
+          body.wave_reached = Number(body.wave_reached || 1);
+          body.threats_blocked = Number(body.threats_blocked || 0);
+          body.max_combo = Number(body.max_combo || 0);
+          await api(id ? \`/api/admin/scores/\${id}\` : '/api/admin/scores', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) });
+          e.target.reset();
+          notify('Score saved.');
+          await loadScores(scoresPage.offset);
+        } catch (err) {
+          notify(err.message);
+        }
+      });
+      document.getElementById('score-reset').addEventListener('click', () => document.getElementById('score-admin-form').reset());
+      document.getElementById('scores-search-btn').addEventListener('click', () => {
+        scoresPage.q = (document.getElementById('scores-search').value || '').trim();
+        loadScores(0).catch((err) => notify(err.message));
+      });
+      document.getElementById('scores-prev').addEventListener('click', () => {
+        loadScores(Math.max(0, scoresPage.offset - scoresPage.limit)).catch((err) => notify(err.message));
+      });
+      document.getElementById('scores-next').addEventListener('click', () => {
+        loadScores(scoresPage.offset + scoresPage.limit).catch((err) => notify(err.message));
+      });
 
       loadAll().catch((err) => notify(err.message));
     }

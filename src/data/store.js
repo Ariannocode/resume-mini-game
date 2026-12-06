@@ -79,6 +79,62 @@ export async function getTopScores(env, gameId = SITE_CONFIG.gameId, limit = 10)
   }
 }
 
+export async function getAdminScores(env, gameId = SITE_CONFIG.gameId, { limit = 200, offset = 0, search = '' } = {}) {
+  if (!env.DB) return { scores: [], total: 0, limit: 200, offset: 0 };
+  const safeLimit = Math.min(Math.max(Number(limit) || 200, 1), 500);
+  const safeOffset = Math.max(Number(offset) || 0, 0);
+  const q = String(search || '').trim();
+  try {
+    if (q) {
+      const pattern = `%${q}%`;
+      const [rowsRes, countRow] = await Promise.all([
+        env.DB.prepare(
+          `SELECT id, player_name, is_anonymous, score, wave_reached, threats_blocked, max_combo, client_lang, device_hash, created_at
+           FROM scores
+           WHERE game_id = ? AND player_name LIKE ?
+           ORDER BY score DESC, created_at DESC
+           LIMIT ? OFFSET ?`
+        )
+          .bind(gameId, pattern, safeLimit, safeOffset)
+          .all(),
+        env.DB.prepare('SELECT COUNT(*) AS total FROM scores WHERE game_id = ? AND player_name LIKE ?')
+          .bind(gameId, pattern)
+          .first()
+      ]);
+      return {
+        scores: rowsRes?.results || [],
+        total: Number(countRow?.total || 0),
+        limit: safeLimit,
+        offset: safeOffset
+      };
+    }
+
+    const [rowsRes, countRow] = await Promise.all([
+      env.DB.prepare(
+        `SELECT id, player_name, is_anonymous, score, wave_reached, threats_blocked, max_combo, client_lang, device_hash, created_at
+         FROM scores
+         WHERE game_id = ?
+         ORDER BY score DESC, created_at DESC
+         LIMIT ? OFFSET ?`
+      )
+        .bind(gameId, safeLimit, safeOffset)
+        .all(),
+      env.DB.prepare('SELECT COUNT(*) AS total FROM scores WHERE game_id = ?')
+        .bind(gameId)
+        .first()
+    ]);
+
+    return {
+      scores: rowsRes?.results || [],
+      total: Number(countRow?.total || 0),
+      limit: safeLimit,
+      offset: safeOffset
+    };
+  } catch {
+    return { scores: [], total: 0, limit: safeLimit, offset: safeOffset };
+  }
+}
+
 export function safeParseArray(raw) {
   if (Array.isArray(raw)) return raw;
   try {

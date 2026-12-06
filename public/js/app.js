@@ -131,9 +131,30 @@ async function init() {
   const finalScoreVal = document.getElementById('final-score-val');
   const scoreForm = document.getElementById('score-form');
   const nameInput = document.getElementById('player-name-input');
-  const anonCheck = document.getElementById('anon-checkbox');
   const formMsg = document.getElementById('score-form-msg');
   const lbList = document.getElementById('leaderboard-list');
+
+  const getDeviceId = () => {
+    try {
+      let did = localStorage.getItem('bh_device_id');
+      if (!did || !/^[A-Za-z0-9_-]{8,64}$/.test(did)) {
+        did = crypto?.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+        localStorage.setItem('bh_device_id', did);
+      }
+      return did;
+    } catch {
+      return '';
+    }
+  };
+
+  try {
+    const savedName = localStorage.getItem('bh_player_name');
+    if (savedName && nameInput && !nameInput.value) {
+      nameInput.value = savedName;
+    }
+  } catch {
+    // Ignore storage errors
+  }
 
   const scoreHasPrefix = Boolean(hudScore?.textContent?.includes(':'));
   const scorePrefix = i18n.scorePrefix || (lang === 'fa' ? 'امتیاز: ' : 'SCORE: ');
@@ -190,18 +211,35 @@ async function init() {
     game.start();
   };
 
+  document.querySelectorAll('.helper-sprite[data-sprite]').forEach((el) => {
+    const key = el.getAttribute('data-sprite');
+    const sprite = game.sprites?.[key];
+    const ctx = el.getContext?.('2d');
+    if (!sprite || !ctx) return;
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, el.width, el.height);
+    const scale = Math.min(el.width / sprite.width, el.height / sprite.height);
+    const dw = Math.round(sprite.width * scale);
+    const dh = Math.round(sprite.height * scale);
+    const dx = Math.floor((el.width - dw) / 2);
+    const dy = Math.floor((el.height - dh) / 2);
+    ctx.drawImage(sprite, dx, dy, dw, dh);
+  });
+
   document.getElementById('btn-start-game')?.addEventListener('click', startPlay);
   document.getElementById('btn-play-again')?.addEventListener('click', startPlay);
-
-  anonCheck?.addEventListener('change', () => {
-    if (nameInput) nameInput.disabled = anonCheck.checked;
-  });
 
   scoreForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!lastRun) return;
     if (!lastRun.gameToken) {
       if (formMsg) formMsg.textContent = i18n.submitError || 'Error';
+      return;
+    }
+    const playerName = (nameInput?.value || '').trim();
+    if (!playerName) {
+      if (formMsg) formMsg.textContent = i18n.nameRequired || i18n.submitError || 'Name required';
+      nameInput?.focus();
       return;
     }
     if (formMsg) formMsg.textContent = i18n.submitting || '...';
@@ -216,18 +254,36 @@ async function init() {
           threatsBlocked: lastRun.threatsBlocked,
           bugsSliced: lastRun.bugsSliced,
           maxCombo: lastRun.maxCombo,
-          playerName: nameInput?.value || '',
-          isAnonymous: Boolean(anonCheck?.checked),
+          playerName,
+          deviceId: getDeviceId(),
           lang
         })
       });
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (formMsg) formMsg.textContent = i18n.submitError || 'Error';
+        if (data.code === 'DEVICE_NAME_LOCKED' && data.lockedName) {
+          const tpl = i18n.deviceLocked || 'Device locked to "{name}"';
+          if (formMsg) formMsg.textContent = tpl.replace('{name}', data.lockedName);
+          try {
+            localStorage.setItem('bh_player_name', data.lockedName);
+          } catch {}
+        } else {
+          if (formMsg) formMsg.textContent = i18n.submitError || 'Error';
+        }
         return;
       }
-      const data = await res.json();
+      try {
+        localStorage.setItem('bh_player_name', data.playerName || playerName);
+      } catch {}
       renderLeaderboard(data.scores);
-      if (formMsg) formMsg.textContent = i18n.submitSuccess || 'Saved!';
+      if (formMsg) {
+        if (data.keptBest) {
+          const tpl = i18n.keptBestScore || 'Best score ({best}) kept.';
+          formMsg.textContent = tpl.replace('{best}', String(data.bestScore ?? ''));
+        } else {
+          formMsg.textContent = i18n.submitSuccess || 'Saved!';
+        }
+      }
       lastRun = null;
     } catch {
       if (formMsg) formMsg.textContent = i18n.submitError || 'Error';

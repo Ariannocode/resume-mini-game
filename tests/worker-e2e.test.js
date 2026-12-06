@@ -190,12 +190,39 @@ function createMockD1({ adminUser }) {
       return { first: rows[0] || null, all: rows };
     }
 
+    if (norm.startsWith('SELECT COUNT(*) AS total FROM scores')) {
+      const [gameId, pattern] = params;
+      const needle = pattern ? String(pattern).replace(/%/g, '').toLowerCase() : '';
+      const count = tables.scores.filter(
+        (s) => s.game_id === gameId && (!needle || s.player_name.toLowerCase().includes(needle))
+      ).length;
+      return { first: { total: count }, all: [{ total: count }] };
+    }
+
+    if (norm.includes('FROM scores WHERE game_id = ? AND device_hash = ?')) {
+      const [gameId, deviceHash] = params;
+      const rows = tables.scores
+        .filter((s) => s.game_id === gameId && s.device_hash === deviceHash)
+        .sort((a, b) => b.score - a.score || a.id - b.id);
+      return { first: rows[0] || null, all: rows };
+    }
+
+    if (norm.includes('FROM scores WHERE game_id = ? AND player_name LIKE ?')) {
+      const [gameId, pattern, limit, offset] = params;
+      const needle = String(pattern).replace(/%/g, '').toLowerCase();
+      const rows = tables.scores
+        .filter((s) => s.game_id === gameId && s.player_name.toLowerCase().includes(needle))
+        .sort((a, b) => b.score - a.score || b.created_at.localeCompare(a.created_at))
+        .slice(Number(offset || 0), Number(offset || 0) + Number(limit || 200));
+      return { first: rows[0] || null, all: rows };
+    }
+
     if (norm.includes('FROM scores WHERE game_id = ?')) {
-      const [gameId, limit] = params;
+      const [gameId, limit, offset] = params;
       const rows = tables.scores
         .filter((s) => s.game_id === gameId)
         .sort((a, b) => b.score - a.score || b.created_at.localeCompare(a.created_at))
-        .slice(0, Number(limit || 10));
+        .slice(Number(offset || 0), Number(offset || 0) + Number(limit || 10));
       return { first: rows[0] || null, all: rows };
     }
 
@@ -209,21 +236,74 @@ function createMockD1({ adminUser }) {
     }
 
     if (norm.startsWith('INSERT INTO scores')) {
-      const [game_id, player_name, is_anonymous, score, wave_reached, threats_blocked, max_combo, client_lang] = params;
-      const id = nextId.scores++;
-      tables.scores.push({
-        id,
-        game_id,
-        player_name,
-        is_anonymous,
-        score,
-        wave_reached,
-        threats_blocked,
-        max_combo,
-        client_lang,
-        created_at: new Date().toISOString()
-      });
-      return { meta: { last_row_id: id, changes: 1 } };
+      const hasStaticAnon = norm.includes('VALUES (?, ?, 0,');
+      let row;
+      if (hasStaticAnon) {
+        const [game_id, player_name, score, wave_reached, threats_blocked, max_combo, client_lang, device_hash] = params;
+        row = {
+          id: nextId.scores++,
+          game_id,
+          player_name,
+          is_anonymous: 0,
+          score,
+          wave_reached,
+          threats_blocked,
+          max_combo,
+          client_lang,
+          device_hash: device_hash ?? null,
+          created_at: new Date().toISOString()
+        };
+      } else {
+        const [game_id, player_name, is_anonymous, score, wave_reached, threats_blocked, max_combo, client_lang] = params;
+        row = {
+          id: nextId.scores++,
+          game_id,
+          player_name,
+          is_anonymous,
+          score,
+          wave_reached,
+          threats_blocked,
+          max_combo,
+          client_lang,
+          device_hash: null,
+          created_at: new Date().toISOString()
+        };
+      }
+      tables.scores.push(row);
+      return { meta: { last_row_id: row.id, changes: 1 } };
+    }
+
+    if (norm.startsWith('UPDATE scores SET score = ?')) {
+      const [score, wave_reached, threats_blocked, max_combo, client_lang, id] = params;
+      const target = tables.scores.find((s) => s.id === Number(id));
+      if (target) {
+        Object.assign(target, {
+          score,
+          wave_reached,
+          threats_blocked,
+          max_combo,
+          client_lang,
+          created_at: new Date().toISOString()
+        });
+      }
+      return { meta: { last_row_id: Number(id), changes: target ? 1 : 0 } };
+    }
+
+    if (norm.startsWith('UPDATE scores SET')) {
+      const [player_name, score, wave_reached, threats_blocked, max_combo, client_lang, id] = params;
+      const target = tables.scores.find((s) => s.id === Number(id));
+      if (target) {
+        Object.assign(target, {
+          player_name,
+          is_anonymous: 0,
+          score,
+          wave_reached,
+          threats_blocked,
+          max_combo,
+          client_lang
+        });
+      }
+      return { meta: { last_row_id: Number(id), changes: target ? 1 : 0 } };
     }
 
     if (norm.startsWith('INSERT INTO visits')) {
@@ -568,8 +648,27 @@ test('E2E (2): Game session start, score validation/submission, replay 409, and 
     );
     assert.equal(tooFastRes.status, 403);
 
-    // 3. Advance clock by 5 seconds -> valid score submission succeeds (201)
+    // 3. Advance clock by 5 seconds -> empty playerName rejected (no anonymous submit), valid score succeeds (201)
     t.mock.timers.tick(5000);
+    const emptyNameRes = await worker.fetch(
+      makeRequest('/api/scores', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          gameToken,
+          score: 250,
+          wave: 3,
+          bugsSliced: 25,
+          maxCombo: 6,
+          playerName: '   ',
+          deviceId: 'device-test-001',
+          lang: 'en'
+        })
+      }),
+      env
+    );
+    assert.equal(emptyNameRes.status, 400);
+
     const scorePayload = {
       gameToken,
       score: 250,
@@ -577,7 +676,7 @@ test('E2E (2): Game session start, score validation/submission, replay 409, and 
       bugsSliced: 25,
       maxCombo: 6,
       playerName: 'EdgeRunner',
-      isAnonymous: false,
+      deviceId: 'device-test-001',
       lang: 'en'
     };
     const submitRes = await worker.fetch(
@@ -609,14 +708,88 @@ test('E2E (2): Game session start, score validation/submission, replay 409, and 
     const replayBody = await replayRes.json();
     assert.match(replayBody.error, /already submitted/i);
 
-    // 5. GET /api/scores returns ordered leaderboard
+    // 4b. Same deviceId cannot submit under a different playerName (409 DEVICE_NAME_LOCKED), but CAN submit with same name
+    const startRes2 = await worker.fetch(makeRequest('/api/game/start', { method: 'POST' }), env);
+    const { gameToken: gameToken2 } = await startRes2.json();
+    t.mock.timers.tick(5000);
+    const diffNameRes = await worker.fetch(
+      makeRequest('/api/scores', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          gameToken: gameToken2,
+          score: 300,
+          wave: 3,
+          bugsSliced: 30,
+          maxCombo: 7,
+          playerName: 'ImposterName',
+          deviceId: 'device-test-001',
+          lang: 'en'
+        })
+      }),
+      env
+    );
+    assert.equal(diffNameRes.status, 409);
+    const diffNameBody = await diffNameRes.json();
+    assert.equal(diffNameBody.code, 'DEVICE_NAME_LOCKED');
+    assert.equal(diffNameBody.lockedName, 'EdgeRunner');
+
+    const sameNameRes = await worker.fetch(
+      makeRequest('/api/scores', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          gameToken: gameToken2,
+          score: 300,
+          wave: 3,
+          bugsSliced: 30,
+          maxCombo: 7,
+          playerName: 'EdgeRunner',
+          deviceId: 'device-test-001',
+          lang: 'en'
+        })
+      }),
+      env
+    );
+    assert.equal(sameNameRes.status, 201);
+    const sameNameBody = await sameNameRes.json();
+    assert.equal(sameNameBody.keptBest, false);
+    assert.equal(sameNameBody.bestScore, 300);
+
+    // 4c. Submitting a lower score from the same device keeps the higher score (300) without adding a duplicate row
+    const startRes3 = await worker.fetch(makeRequest('/api/game/start', { method: 'POST' }), env);
+    const { gameToken: gameToken3 } = await startRes3.json();
+    t.mock.timers.tick(5000);
+    const lowerScoreRes = await worker.fetch(
+      makeRequest('/api/scores', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          gameToken: gameToken3,
+          score: 120,
+          wave: 2,
+          bugsSliced: 12,
+          maxCombo: 3,
+          playerName: 'EdgeRunner',
+          deviceId: 'device-test-001',
+          lang: 'en'
+        })
+      }),
+      env
+    );
+    assert.equal(lowerScoreRes.status, 200);
+    const lowerScoreBody = await lowerScoreRes.json();
+    assert.equal(lowerScoreBody.keptBest, true);
+    assert.equal(lowerScoreBody.bestScore, 300);
+
+    // 5. GET /api/scores returns ordered leaderboard with only 1 entry per device (highest score)
     const leaderboardRes = await worker.fetch(makeRequest('/api/scores?limit=5'), env);
     assert.equal(leaderboardRes.status, 200);
     assert.equal(leaderboardRes.headers.get('Cache-Control'), 'public, max-age=15');
     const leaderboardBody = await leaderboardRes.json();
     assert.equal(leaderboardBody.scores.length, 2);
     assert.equal(leaderboardBody.scores[0].player_name, 'EdgeRunner');
-    assert.equal(leaderboardBody.scores[0].score, 250);
+    assert.equal(leaderboardBody.scores[0].score, 300);
     assert.equal(leaderboardBody.scores[1].player_name, 'SeedGuardian');
 
     // Verify zero KV writes/deletes occurred on public game traffic
@@ -772,13 +945,72 @@ test('E2E (3): Hidden admin gate, 2FA login + TOTP, bootstrap, profile update, C
     assert.equal((await updateRes.json()).ok, true);
     assert.equal(kv.store.has('portfolio_snapshot_v1'), false, 'Profile update must invalidate KV cache');
 
-    // Verify public SSR immediately reflects updated profile
+    // Verify public SSR immediately reflects updated profile, game helper, and no anonymous checkbox
     const updatedEnRes = await worker.fetch(makeRequest('/en/'), env);
     assert.equal(updatedEnRes.status, 200);
     const updatedEnHtml = await updatedEnRes.text();
     assert.match(updatedEnHtml, /Arian Updated/);
     assert.match(updatedEnHtml, /Edge Systems Architect/);
     assert.match(updatedEnHtml, /data-theme="cyber"/);
+    assert.match(updatedEnHtml, /game-helper/);
+    assert.doesNotMatch(updatedEnHtml, /anon-checkbox/);
+
+    // 6b. Admin manual score creation, editing, and full participant listing
+    const manualScoreRes = await worker.fetch(
+      makeRequest('/api/admin/scores', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: ORIGIN,
+          Cookie: sessionCookie
+        },
+        body: JSON.stringify({
+          player_name: 'ManualChamp',
+          score: 990,
+          wave_reached: 6,
+          threats_blocked: 55,
+          max_combo: 12,
+          client_lang: 'fa'
+        })
+      }),
+      env
+    );
+    assert.equal(manualScoreRes.status, 201);
+    const manualScoreBody = await manualScoreRes.json();
+    assert.equal(manualScoreBody.ok, true);
+    assert.ok(manualScoreBody.id);
+
+    const editScoreRes = await worker.fetch(
+      makeRequest(`/api/admin/scores/${manualScoreBody.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: ORIGIN,
+          Cookie: sessionCookie
+        },
+        body: JSON.stringify({
+          player_name: 'ManualChamp',
+          score: 1050,
+          wave_reached: 7,
+          threats_blocked: 60,
+          max_combo: 14,
+          client_lang: 'fa'
+        })
+      }),
+      env
+    );
+    assert.equal(editScoreRes.status, 200);
+
+    const adminScoresRes = await worker.fetch(
+      makeRequest('/api/admin/scores?limit=200&q=Manual', {
+        headers: { Cookie: sessionCookie }
+      }),
+      env
+    );
+    assert.equal(adminScoresRes.status, 200);
+    const adminScoresBody = await adminScoresRes.json();
+    assert.equal(adminScoresBody.total, 1);
+    assert.equal(adminScoresBody.scores[0].score, 1050);
 
     // 7. CSRF protection: PUT /api/admin/profile WITHOUT Origin (or Referer) -> 403
     const csrfMissingRes = await worker.fetch(
