@@ -1,7 +1,7 @@
 {
   "name": "packet-hero-resume",
-  "version": "1.0.0",
-  "description": "Ultra-lightweight (13.28 KB gzipped) 6-screen bilingual (FA RTL / EN LTR) dark pixel-art developer portfolio & Bug Ninja 60fps Canvas slasher on Cloudflare Workers, D1 & KV — with Edge SSR, JSON-LD, llms.txt, and a hidden PBKDF2 + TOTP admin console.",
+  "version": "1.1.0",
+  "description": "Ultra-lightweight (56.18 KB gzipped incl. self-hosted pixel fonts) 6-screen bilingual (FA RTL / EN LTR) dark pixel-art developer portfolio & Bug Ninja 60fps Canvas slasher on Cloudflare Workers, D1 & KV — with Edge SSR, JSON-LD, llms.txt, device-locked high scores, and a hidden PBKDF2 + TOTP admin console.",
   "homepage": "https://github.com/Ariannocode/resume-mini-game#readme",
   "repository": {
     "type": "git",
