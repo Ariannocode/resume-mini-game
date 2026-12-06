@@ -18,5 +18,20 @@
   "submitError": "FAILED TO SAVE. RETRY.",
   "nameRequired": "PLEASE ENTER YOUR NAME.",
   "deviceLocked": "THIS DEVICE IS ALREADY REGISTERED AS \"{name}\".",
-  "emptyLeaderboard": "NO SCORES RECORDED YET."
+  "emptyLeaderboard": "NO SCORES RECORDED YET.",
+  "rankBannerFirst": "#1 CHAMPION TIER // {total} PLAYERS",
+  "rankBannerTop3": "RANK #{rank} OF {total} // CHAMPION PODIUM",
+  "rankBannerTop10": "RANK #{rank} OF {total} // ELITE TOP 10",
+  "rankBannerChallenger": "RANK #{rank} OF {total} // CHALLENGER",
+  "ptsToTop10": "{pts} PTS TO TOP 10",
+  "afterTopBtn": "RANKS #11+",
+  "loadMoreBtn": "LOAD MORE SCORES",
+  "loadingScores": "LOADING...",
+  "noAfterTopYet": "NO SCORES BEYOND #10 YET.",
+  "shareScoreBtn": "SHARE CHALLENGE",
+  "copiedMsg": "COPIED!",
+  "shareChallengeTpl": "Bug Ninja: {score} pts — Rank #{rank}! Beat my score!",
+  "shareChallengeNoRankTpl": "Bug Ninja: {score} pts! Beat my score!",
+  "waveShort": "W{wave}",
+  "youTag": "YOU"
 }

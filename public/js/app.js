@@ -4,6 +4,7 @@ const VIEWS = ['home', 'about', 'projects', 'game', 'connect'];
 
 async function init() {
   const lang = document.body.dataset.lang === 'en' ? 'en' : 'fa';
+  const reducedMotion = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
 
   let i18n = {};
   try {
@@ -45,9 +46,11 @@ async function init() {
   const topBar = document.getElementById('top-bar') || document.querySelector('.top-bar');
   const btnBack = document.getElementById('btn-back');
   const topTitle = document.getElementById('top-title');
+  const startOverlay = document.getElementById('game-start-overlay');
+  const btnStartGame = document.getElementById('btn-start-game');
   let game = null;
 
-  const showView = (name, { syncHash = true } = {}) => {
+  const showView = (name, { syncHash = true, focusGame = false } = {}) => {
     const target = viewEls[name] ? name : 'home';
     if (!viewEls[target]) return;
 
@@ -70,18 +73,34 @@ async function init() {
       history.replaceState(null, '', nextUrl);
     }
     window.scrollTo(0, 0);
+
+    if (focusGame && target === 'game' && btnStartGame && !startOverlay?.classList.contains('hidden')) {
+      btnStartGame.focus({ preventScroll: true });
+    }
   };
 
   if (viewEls.home) {
     document.body.classList.add('js-views-ready');
 
+    let teaserTimer = null;
     for (const trigger of document.querySelectorAll('[data-view]')) {
       trigger.addEventListener('click', (e) => {
         const target = trigger.dataset.view;
-        if (target && viewEls[target]) {
-          e.preventDefault();
-          showView(target);
+        if (!target || !viewEls[target]) return;
+        e.preventDefault();
+
+        if (trigger.closest('#home-bug-stage')) {
+          trigger.classList.add('is-slashed');
+          if (teaserTimer) clearTimeout(teaserTimer);
+          const delay = reducedMotion ? 0 : 120;
+          teaserTimer = setTimeout(() => {
+            trigger.classList.remove('is-slashed');
+            showView(target, { focusGame: true });
+          }, delay);
+          return;
         }
+
+        showView(target, { focusGame: target === 'game' });
       });
     }
 
@@ -125,7 +144,6 @@ async function init() {
 
   const playPane = document.getElementById('game-play-pane');
   const overPane = document.getElementById('game-over-pane');
-  const startOverlay = document.getElementById('game-start-overlay');
   const hudScore = document.getElementById('hud-score');
   const hudLives = document.getElementById('hud-lives');
   const finalScoreVal = document.getElementById('final-score-val');
@@ -133,6 +151,13 @@ async function init() {
   const nameInput = document.getElementById('player-name-input');
   const formMsg = document.getElementById('score-form-msg');
   const lbList = document.getElementById('leaderboard-list');
+  const rankBanner = document.getElementById('player-rank-banner');
+  const btnToggleAfter = document.getElementById('btn-toggle-after-top');
+  const afterCountEl = document.getElementById('after-top-count');
+  const afterWrap = document.getElementById('leaderboard-after-wrap');
+  const afterList = document.getElementById('leaderboard-after-list');
+  const btnLoadMore = document.getElementById('btn-load-more-scores');
+  const btnShareScore = document.getElementById('btn-share-score');
 
   const getDeviceId = () => {
     try {
@@ -147,10 +172,14 @@ async function init() {
     }
   };
 
+  let currentPlayerName = '';
   try {
     const savedName = localStorage.getItem('bh_player_name');
-    if (savedName && nameInput && !nameInput.value) {
-      nameInput.value = savedName;
+    if (savedName) {
+      currentPlayerName = savedName;
+      if (nameInput && !nameInput.value) {
+        nameInput.value = savedName;
+      }
     }
   } catch {
     // Ignore storage errors
@@ -160,28 +189,275 @@ async function init() {
   const scorePrefix = i18n.scorePrefix || (lang === 'fa' ? 'امتیاز: ' : 'SCORE: ');
 
   let lastRun = null;
+  let topTenScores = [];
+  let afterTopScores = [];
+  let totalPlayersCount = 0;
+  let afterHasMore = false;
+  let afterLoaded = false;
+  let currentPlayerRank = null;
+  let lastShareData = null;
+  let shareResetTimer = null;
 
-  const renderLeaderboard = (scores) => {
+  const isRowForPlayer = (entry, rankNum, targetRank) => {
+    if (targetRank) return rankNum === targetRank;
+    return Boolean(currentPlayerName && entry.player_name && entry.player_name.toLowerCase() === currentPlayerName.toLowerCase());
+  };
+
+  const createScoreRow = (s, rankNum, targetRank = null) => {
+    const li = document.createElement('li');
+    if (rankNum === 1) li.classList.add('lb-top-1');
+    else if (rankNum === 2) li.classList.add('lb-top-2');
+    else if (rankNum === 3) li.classList.add('lb-top-3');
+
+    const isMe = isRowForPlayer(s, rankNum, targetRank);
+    if (isMe) li.classList.add('is-me');
+
+    const rank = document.createElement('span');
+    rank.className = 'lb-rank';
+    rank.textContent = String(rankNum).padStart(2, '0');
+
+    const name = document.createElement('span');
+    name.className = 'lb-name';
+    name.textContent = s.player_name;
+
+    const children = [rank, name];
+
+    const waveNum = Number(s.wave_reached || 0);
+    if (waveNum > 0) {
+      const meta = document.createElement('span');
+      meta.className = 'lb-meta';
+      meta.textContent = (i18n.waveShort || 'W{wave}').replace('{wave}', String(waveNum));
+      children.push(meta);
+    }
+
+    if (isMe) {
+      const youTag = document.createElement('span');
+      youTag.className = 'lb-you-tag';
+      youTag.textContent = i18n.youTag || (lang === 'fa' ? 'شما' : 'YOU');
+      children.push(youTag);
+    }
+
+    const sc = document.createElement('strong');
+    sc.className = 'lb-score';
+    sc.textContent = String(Number(s.score || 0));
+    children.push(sc);
+
+    li.append(...children);
+    return li;
+  };
+
+  const highlightSsrTopRows = () => {
+    if (!lbList || !currentPlayerName) return;
+    const targetLower = currentPlayerName.toLowerCase();
+    lbList.querySelectorAll('li').forEach((li) => {
+      const nameText = li.querySelector('.lb-name')?.textContent?.trim()?.toLowerCase();
+      li.classList.toggle('is-me', Boolean(nameText && nameText === targetLower));
+    });
+  };
+
+  const renderLeaderboard = (scores, targetRank = null) => {
     if (!lbList) return;
-    if (!scores || !scores.length) {
-      lbList.innerHTML = `<li class="lb-empty">${i18n.emptyLeaderboard || '---'}</li>`;
+    topTenScores = Array.isArray(scores) ? scores.slice(0, 10) : [];
+    lbList.innerHTML = '';
+    if (!topTenScores.length) {
+      const emptyLi = document.createElement('li');
+      emptyLi.className = 'lb-empty';
+      emptyLi.textContent = i18n.emptyLeaderboard || '---';
+      lbList.appendChild(emptyLi);
       return;
     }
-    lbList.innerHTML = '';
-    scores.slice(0, 10).forEach((s, idx) => {
-      const li = document.createElement('li');
-      const rank = document.createElement('span');
-      rank.className = 'lb-rank';
-      rank.textContent = String(idx + 1).padStart(2, '0');
-      const name = document.createElement('span');
-      name.className = 'lb-name';
-      name.textContent = s.player_name;
-      const sc = document.createElement('strong');
-      sc.className = 'lb-score';
-      sc.textContent = String(s.score);
-      li.append(rank, name, sc);
-      lbList.appendChild(li);
+    topTenScores.forEach((s, idx) => {
+      lbList.appendChild(createScoreRow(s, idx + 1, targetRank));
     });
+  };
+
+  const renderAfterLeaderboard = (scores, { append = false, total = 0, hasMore = false, targetRank = null } = {}) => {
+    const incoming = Array.isArray(scores) ? scores : [];
+    const prevLen = append ? afterTopScores.length : 0;
+    afterTopScores = append ? afterTopScores.concat(incoming) : incoming.slice();
+    if (Number.isFinite(Number(total)) && Number(total) > 0) {
+      totalPlayersCount = Number(total);
+    }
+    afterHasMore = Boolean(hasMore);
+    afterLoaded = true;
+
+    if (afterList) {
+      if (!append) {
+        afterList.innerHTML = '';
+      } else {
+        afterList.querySelector('.lb-empty')?.remove();
+      }
+
+      if (!afterTopScores.length) {
+        const emptyLi = document.createElement('li');
+        emptyLi.className = 'lb-empty';
+        emptyLi.textContent = i18n.noAfterTopYet || '---';
+        afterList.appendChild(emptyLi);
+      } else {
+        incoming.forEach((s, idx) => {
+          afterList.appendChild(createScoreRow(s, 11 + prevLen + idx, targetRank));
+        });
+      }
+    }
+
+    if (afterCountEl) {
+      const extraCount = totalPlayersCount > 10 ? totalPlayersCount - 10 : afterTopScores.length;
+      afterCountEl.textContent = extraCount > 0 ? ` (${extraCount}${afterHasMore && totalPlayersCount <= 10 ? '+' : ''})` : '';
+    }
+
+    btnLoadMore?.classList.toggle('hidden', !afterHasMore);
+  };
+
+  const setAfterExpanded = (expanded) => {
+    afterWrap?.classList.toggle('hidden', !expanded);
+    btnToggleAfter?.setAttribute('aria-expanded', String(Boolean(expanded)));
+  };
+
+  const fetchScoresPage = async (offset, limit) => {
+    try {
+      const res = await fetch(`/api/scores?offset=${encodeURIComponent(offset)}&limit=${encodeURIComponent(limit)}`);
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  };
+
+  const loadAfterTopInitial = async (targetRank = currentPlayerRank) => {
+    const data = await fetchScoresPage(10, 15);
+    if (!data) return;
+    renderAfterLeaderboard(data.scores, {
+      append: false,
+      total: data.total,
+      hasMore: data.hasMore,
+      targetRank
+    });
+  };
+
+  const loadMoreAfterTop = async (targetRank = currentPlayerRank) => {
+    if (!afterHasMore) return false;
+    if (btnLoadMore) {
+      btnLoadMore.disabled = true;
+      btnLoadMore.textContent = i18n.loadingScores || '...';
+    }
+    const data = await fetchScoresPage(10 + afterTopScores.length, 20);
+    if (btnLoadMore) {
+      btnLoadMore.disabled = false;
+      btnLoadMore.textContent = i18n.loadMoreBtn || 'LOAD MORE';
+    }
+    if (!data) return false;
+    renderAfterLeaderboard(data.scores, {
+      append: true,
+      total: data.total,
+      hasMore: data.hasMore,
+      targetRank
+    });
+    return true;
+  };
+
+  const ensureRankVisibleAndScroll = async (targetRank) => {
+    if (!afterList || !targetRank || targetRank <= 10) return;
+    setAfterExpanded(true);
+    let guard = 0;
+    while (afterHasMore && 10 + afterTopScores.length < targetRank && guard < 15) {
+      guard += 1;
+      const ok = await loadMoreAfterTop(targetRank);
+      if (!ok) break;
+    }
+    const myRow = afterList.querySelector('li.is-me');
+    if (myRow) {
+      requestAnimationFrame(() => {
+        myRow.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'nearest' });
+      });
+    }
+  };
+
+  const renderRankBanner = ({ rank, total, bestScore }) => {
+    if (!rankBanner) return;
+    rankBanner.classList.remove('is-champ', 'is-top3', 'is-top10', 'is-challenger');
+    if (!rank || !total) {
+      rankBanner.classList.add('hidden');
+      rankBanner.textContent = '';
+      return;
+    }
+
+    let text = '';
+    if (rank === 1) {
+      rankBanner.classList.add('is-champ');
+      text = (i18n.rankBannerFirst || '#1 CHAMPION TIER // {total} PLAYERS').replace('{total}', String(total));
+    } else if (rank <= 3) {
+      rankBanner.classList.add('is-top3');
+      text = (i18n.rankBannerTop3 || 'RANK #{rank} OF {total} // CHAMPION PODIUM')
+        .replace('{rank}', String(rank))
+        .replace('{total}', String(total));
+    } else if (rank <= 10) {
+      rankBanner.classList.add('is-top10');
+      text = (i18n.rankBannerTop10 || 'RANK #{rank} OF {total} // ELITE TOP 10')
+        .replace('{rank}', String(rank))
+        .replace('{total}', String(total));
+    } else {
+      rankBanner.classList.add('is-challenger');
+      text = (i18n.rankBannerChallenger || 'RANK #{rank} OF {total} // CHALLENGER')
+        .replace('{rank}', String(rank))
+        .replace('{total}', String(total));
+      if (topTenScores.length >= 10) {
+        const tenthScore = Number(topTenScores[9]?.score ?? 0);
+        const gap = Math.max(0, tenthScore - Number(bestScore || 0));
+        if (gap > 0) {
+          const ptsPart = (i18n.ptsToTop10 || '{pts} PTS TO TOP 10').replace('{pts}', String(gap));
+          text = `${text} — ${ptsPart}`;
+        }
+      }
+    }
+
+    rankBanner.textContent = text;
+    rankBanner.classList.remove('hidden');
+  };
+
+  const copyShareMessage = async () => {
+    if (!btnShareScore) return;
+    const scoreVal = lastShareData?.score ?? Number(finalScoreVal?.textContent || 0);
+    const rankVal = lastShareData?.rank;
+    const tpl = rankVal
+      ? i18n.shareChallengeTpl || 'Bug Ninja: {score} pts — Rank #{rank}! Beat my score!'
+      : i18n.shareChallengeNoRankTpl || 'Bug Ninja: {score} pts! Beat my score!';
+    const body = tpl.replace('{score}', String(scoreVal)).replace('{rank}', String(rankVal || ''));
+    const shareText = `${body}\n${window.location.origin}/${lang}/#game`;
+
+    let copied = false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(shareText);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+    if (!copied) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = shareText;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand('copy');
+        ta.remove();
+      } catch {
+        copied = false;
+      }
+    }
+
+    if (copied) {
+      if (shareResetTimer) clearTimeout(shareResetTimer);
+      btnShareScore.textContent = i18n.copiedMsg || 'COPIED!';
+      btnShareScore.classList.add('is-copied');
+      shareResetTimer = setTimeout(() => {
+        btnShareScore.textContent = i18n.shareScoreBtn || (lang === 'fa' ? 'کپی چالش امتیاز' : 'SHARE CHALLENGE');
+        btnShareScore.classList.remove('is-copied');
+      }, 1600);
+    }
   };
 
   game = new BugNinjaGame({
@@ -197,10 +473,22 @@ async function init() {
     },
     onGameOver: (runData) => {
       lastRun = runData;
+      currentPlayerRank = null;
+      lastShareData = { score: runData.score, rank: null };
       if (finalScoreVal) finalScoreVal.textContent = String(runData.score);
       if (formMsg) formMsg.textContent = '';
+      rankBanner?.classList.add('hidden');
+      setAfterExpanded(false);
+      if (btnShareScore) {
+        btnShareScore.textContent = i18n.shareScoreBtn || (lang === 'fa' ? 'کپی چالش امتیاز' : 'SHARE CHALLENGE');
+        btnShareScore.classList.remove('hidden', 'is-copied');
+      }
       playPane?.classList.add('hidden');
       overPane?.classList.remove('hidden');
+      highlightSsrTopRows();
+      if (!afterLoaded) {
+        loadAfterTopInitial(null);
+      }
     }
   });
 
@@ -226,8 +514,22 @@ async function init() {
     ctx.drawImage(sprite, dx, dy, dw, dh);
   });
 
-  document.getElementById('btn-start-game')?.addEventListener('click', startPlay);
+  btnStartGame?.addEventListener('click', startPlay);
   document.getElementById('btn-play-again')?.addEventListener('click', startPlay);
+  btnShareScore?.addEventListener('click', copyShareMessage);
+
+  btnToggleAfter?.addEventListener('click', async () => {
+    if (!afterWrap) return;
+    const expand = afterWrap.classList.contains('hidden');
+    setAfterExpanded(expand);
+    if (expand && !afterLoaded) {
+      await loadAfterTopInitial(currentPlayerRank);
+    }
+  });
+
+  btnLoadMore?.addEventListener('click', () => {
+    loadMoreAfterTop(currentPlayerRank);
+  });
 
   scoreForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -264,6 +566,7 @@ async function init() {
         if (data.code === 'DEVICE_NAME_LOCKED' && data.lockedName) {
           const tpl = i18n.deviceLocked || 'Device locked to "{name}"';
           if (formMsg) formMsg.textContent = tpl.replace('{name}', data.lockedName);
+          currentPlayerName = data.lockedName;
           try {
             localStorage.setItem('bh_player_name', data.lockedName);
           } catch {}
@@ -272,10 +575,42 @@ async function init() {
         }
         return;
       }
+
+      currentPlayerName = data.playerName || playerName;
       try {
-        localStorage.setItem('bh_player_name', data.playerName || playerName);
+        localStorage.setItem('bh_player_name', currentPlayerName);
       } catch {}
-      renderLeaderboard(data.scores);
+
+      currentPlayerRank = Number(data.playerRank) || null;
+      const totalPlayers = Number(data.totalPlayers || data.scores?.length || 0);
+      const bestScore = Number(data.bestScore ?? lastRun.score);
+      lastShareData = { score: bestScore, rank: currentPlayerRank };
+
+      renderLeaderboard(data.scores, currentPlayerRank);
+
+      if (Array.isArray(data.afterTopTen)) {
+        renderAfterLeaderboard(data.afterTopTen, {
+          append: false,
+          total: totalPlayers,
+          hasMore: Boolean(data.hasMore),
+          targetRank: currentPlayerRank
+        });
+      } else {
+        await loadAfterTopInitial(currentPlayerRank);
+      }
+
+      renderRankBanner({
+        rank: currentPlayerRank,
+        total: totalPlayers,
+        bestScore
+      });
+
+      if (currentPlayerRank && currentPlayerRank > 10) {
+        await ensureRankVisibleAndScroll(currentPlayerRank);
+      }
+
+      btnShareScore?.classList.remove('hidden');
+
       if (formMsg) {
         if (data.keptBest) {
           const tpl = i18n.keptBestScore || 'Best score ({best}) kept.';
