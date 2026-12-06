@@ -381,7 +381,7 @@ function renderLeaderboardItems(scores, startRank = 1, includeTopClasses = false
     .map((s, idx) => {
       const rankNum = startRank + idx;
       const topClass = includeTopClasses && rankNum <= 3 ? ` class="lb-top-${rankNum}"` : '';
-      const wave = Number(s.wave);
+      const wave = Number(s.wave_reached ?? s.wave);
       const waveMeta = Number.isFinite(wave) && wave > 0 ? `<span class="lb-meta">W${wave}</span>` : '';
       return `
       <li${topClass}>
