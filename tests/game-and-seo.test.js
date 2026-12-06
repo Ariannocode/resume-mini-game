@@ -42,6 +42,38 @@ const sampleData = {
   links: [
     { platform: 'github', label_fa: 'گیت‌هاب', label_en: 'GitHub', url: 'https://github.com/Ariannocode', icon_key: 'github' },
     { platform: 'email', label_fa: 'ایمیل', label_en: 'Email', url: 'mailto:hello@example.com', icon_key: 'email' }
+  ],
+  languages: [
+    {
+      id: 1,
+      code: 'fa',
+      name_fa: 'فارسی',
+      name_en: 'Persian (Farsi)',
+      level_fa: 'زبان مادری',
+      level_en: 'Native',
+      proficiency: 100,
+      sort_order: 1
+    },
+    {
+      id: 2,
+      code: 'en',
+      name_fa: 'انگلیسی',
+      name_en: 'English',
+      level_fa: 'مسلط (C1)',
+      level_en: 'Fluent (C1)',
+      proficiency: 85,
+      sort_order: 2
+    },
+    {
+      id: 3,
+      code: 'de',
+      name_fa: 'آلمانی',
+      name_en: 'German',
+      level_fa: 'متوسط (B1)',
+      level_en: 'Intermediate (B1)',
+      proficiency: 60,
+      sort_order: 3
+    }
   ]
 };
 
@@ -75,11 +107,59 @@ test('Security helpers: URL sanitization and secret admin path matching', () => 
 });
 
 test('Edge SSR & SEO outputs render bilingual hreflang, JSON-LD, sitemap, and llms.txt', () => {
-  const htmlFa = renderPortfolioHtml({ origin: 'https://example.workers.dev', lang: 'fa', data: sampleData });
+  const topScores = Array.from({ length: 10 }, (_, idx) => ({
+    player_name: `TopPlayer${idx + 1}`,
+    score: 500 - idx * 20,
+    wave_reached: 4
+  }));
+  const afterTopScores = Array.from({ length: 3 }, (_, idx) => ({
+    player_name: `Challenger${idx + 11}`,
+    score: 250 - idx * 10,
+    wave_reached: 2
+  }));
+
+  const htmlFa = renderPortfolioHtml({
+    origin: 'https://example.workers.dev',
+    lang: 'fa',
+    data: sampleData,
+    topScores,
+    afterTopScores,
+    totalScores: 28
+  });
   assert.match(htmlFa, /<html lang="fa" dir="rtl"/);
   assert.match(htmlFa, /rel="canonical" href="https:\/\/example\.workers\.dev\/fa\/"/);
   assert.match(htmlFa, /hreflang="en" href="https:\/\/example\.workers\.dev\/en\/"/);
   assert.match(htmlFa, /application\/ld\+json/);
+  assert.match(htmlFa, /"knowsLanguage":\[/);
+  assert.match(htmlFa, /"alternateName":"fa"/);
+  assert.match(htmlFa, /"VideoGame"/);
+  assert.match(htmlFa, /about-languages-card/);
+  assert.match(htmlFa, /class="lang-grid"/);
+  assert.match(htmlFa, /class="lang-meter-fill" style="width:60%"/);
+  assert.match(htmlFa, /آلمانی/);
+  assert.match(htmlFa, /id="home-bug-stage"/);
+  assert.match(htmlFa, /bug-hopper-1/);
+  assert.match(htmlFa, /bug-hopper-2/);
+  assert.match(htmlFa, /bug-hopper-3/);
+  assert.match(htmlFa, /bug-teaser-pill[^>]*data-view="game"/);
+  assert.match(htmlFa, /id="player-rank-banner"/);
+  assert.match(htmlFa, /id="btn-share-score"/);
+  assert.match(htmlFa, /id="leaderboard-after-section"/);
+  assert.match(htmlFa, /id="btn-toggle-after-top"/);
+  assert.match(htmlFa, /id="leaderboard-after-list" start="11"/);
+  assert.match(htmlFa, /Challenger11/);
+  assert.match(htmlFa, /id="btn-load-more-scores" class="pixel-btn btn-mini lb-load-more"/);
+
+  const htmlEn = renderPortfolioHtml({
+    origin: 'https://example.workers.dev',
+    lang: 'en',
+    data: { ...sampleData, languages: undefined }
+  });
+  assert.match(htmlEn, /<html lang="en" dir="ltr"/);
+  assert.match(htmlEn, /about-languages-card/);
+  assert.match(htmlEn, /Persian \(Farsi\)/);
+  assert.match(htmlEn, /"knowsLanguage":\[/);
+  assert.match(htmlEn, /id="home-bug-stage"/);
 
   const htmlProj = renderPortfolioHtml({
     origin: 'https://example.workers.dev',
@@ -100,6 +180,10 @@ test('Edge SSR & SEO outputs render bilingual hreflang, JSON-LD, sitemap, and ll
 
   const llms = renderLlmsTxt('https://example.workers.dev', sampleData);
   assert.match(llms, /Packet Hero/);
+  assert.match(llms, /## Spoken Languages/);
+  assert.match(llms, /Persian \(Farsi\) \(`FA`\): Native \(100%\)/);
+  assert.match(llms, /German \(`DE`\): Intermediate \(B1\) \(60%\)/);
+  assert.match(llms, /## Interactive Arcade: Bug Ninja/);
 
   const svg = renderOgCardSvg(sampleData.profile, 'en');
   assert.match(svg, /<svg/);
