@@ -1,8 +1,60 @@
+export const THEME_PALETTES = {
+  cyber: {
+    id: 'cyber',
+    label: 'Cyber Dark (Default)',
+    bg: '#0D111A',
+    surface: '#171C28',
+    border: '#2A3244',
+    primary: '#68F2A5',
+    secondary: '#76E4F7',
+    ink: '#F3F6FA',
+    muted: '#93A1B8',
+    danger: '#F05252'
+  },
+  amber: {
+    id: 'amber',
+    label: 'Retro CRT Amber',
+    bg: '#0B0906',
+    surface: '#17130C',
+    border: '#3A2E1B',
+    primary: '#FFB000',
+    secondary: '#FFE082',
+    ink: '#FFF6E0',
+    muted: '#B59B6B',
+    danger: '#FF5E4D'
+  },
+  handheld: {
+    id: 'handheld',
+    label: 'Classic Handheld (DMG)',
+    bg: '#0E1911',
+    surface: '#16261A',
+    border: '#2D4B33',
+    primary: '#9BBC0F',
+    secondary: '#CADC9F',
+    ink: '#EBF5DF',
+    muted: '#8BAC6F',
+    danger: '#F06A52'
+  },
+  sakura: {
+    id: 'sakura',
+    label: 'Midnight Sakura Arcade',
+    bg: '#130D1A',
+    surface: '#1E1529',
+    border: '#3A2750',
+    primary: '#FF6B9D',
+    secondary: '#C084FC',
+    ink: '#FAF5FF',
+    muted: '#B39BC8',
+    danger: '#FB7185'
+  }
+};
+
 export const SITE_CONFIG = {
   repoUrl: 'https://github.com/Ariannocode/resume-mini-game',
   defaultLang: 'fa',
   supportedLangs: ['fa', 'en'],
-  themes: ['cyber'],
+  themes: Object.keys(THEME_PALETTES),
+  themePalettes: THEME_PALETTES,
   defaultTheme: 'cyber',
   gameId: 'bug-ninja',
   gameTitle: {

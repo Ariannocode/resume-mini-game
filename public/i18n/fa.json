@@ -29,9 +29,14 @@
   "loadingScores": "در حال بارگذاری...",
   "noAfterTopYet": "هنوز امتیازی بعد از رتبه ۱۰ ثبت نشده است.",
   "shareScoreBtn": "کپی چالش امتیاز",
+  "shareTitle": "باگ نینجا — چالش امتیاز",
   "copiedMsg": "کپی شد!",
   "shareChallengeTpl": "باگ نینجا: {score} امتیاز — رتبه #{rank}! رکورد منو بزن!",
   "shareChallengeNoRankTpl": "باگ نینجا: {score} امتیاز! رکورد منو بزن!",
+  "muteLabel": "قطع صدای بازی",
+  "unmuteLabel": "وصل صدای بازی",
+  "pauseLabel": "توقف بازی",
+  "resumeLabel": "ادامه بازی",
   "waveShort": "موج {wave}",
   "youTag": "شما"
 }

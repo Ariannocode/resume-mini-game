@@ -44,6 +44,8 @@
     "db:seed:remote": "wrangler d1 execute DB --remote --file=./migrations/0002_seed.sql",
     "test": "node --test tests/*.test.js",
     "check:bundle": "node scripts/check-bundle.mjs",
+    "smoke:browser": "node scripts/ci-browser-smoke.mjs",
+    "test:ci": "npm test && npm run check:bundle && npm run smoke:browser",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {

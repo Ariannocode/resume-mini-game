@@ -1,4 +1,4 @@
-import { SITE_CONFIG } from '../../site.config.js';
+import { SITE_CONFIG, THEME_PALETTES } from '../../site.config.js';
 import { escapeHtml, sanitizeAvatarData, sanitizeUrl } from '../config/security.js';
 
 const UI_TEXT = {
@@ -27,6 +27,10 @@ const UI_TEXT = {
     gameSubtitle: 'باگ‌ها (قرمز/هشدار/گلیچ) را ببرید (+۱۰) و از فایل‌های سالم کد دوری کنید!',
     scoreLabel: 'امتیاز',
     livesLabel: 'جان',
+    muteLabel: 'قطع صدای بازی',
+    unmuteLabel: 'وصل صدای بازی',
+    pauseLabel: 'توقف بازی',
+    resumeLabel: 'ادامه بازی',
     startBtn: 'شروع بازی',
     playAgainBtn: 'بازی مجدد',
     gameOverTitle: 'پایان بازی',
@@ -42,11 +46,8 @@ const UI_TEXT = {
     afterTopBtn: 'رتبه‌های ۱۱ به بعد',
     loadMoreBtn: 'مشاهده رتبه‌های بیشتر',
     noAfterTopYet: 'هنوز امتیازی در رتبه‌های ۱۱ به بعد ثبت نشده است.',
-    bugTeaserCta: 'باگ‌ها فرار کردن! شکارشون کن >',
+    bugTeaserCta: 'باگ‌ها رو ببر و وارد بازی شو >',
     bugTeaserAria: 'ورود به مینی‌گیم باگ نینجا و شکار باگ‌ها',
-    bugHopperLabel1: 'شکار باگ قرمز — شروع بازی',
-    bugHopperLabel2: 'شکار باگ هشدار — شروع بازی',
-    bugHopperLabel3: 'شکار رعد گلیچ — شروع بازی',
     notFoundTitle: 'پروژه پیدا نشد (404)',
     notFoundBody: 'پروژه مورد نظر در حال حاضر موجود نیست.'
   },
@@ -75,6 +76,10 @@ const UI_TEXT = {
     gameSubtitle: 'Slash bugs (beetle, warning, glitch) for +10 pts. Avoid healthy code files!',
     scoreLabel: 'SCORE',
     livesLabel: 'LIVES',
+    muteLabel: 'Mute game audio',
+    unmuteLabel: 'Unmute game audio',
+    pauseLabel: 'Pause game',
+    resumeLabel: 'Resume game',
     startBtn: 'START GAME',
     playAgainBtn: 'PLAY AGAIN',
     gameOverTitle: 'GAME OVER',
@@ -90,11 +95,8 @@ const UI_TEXT = {
     afterTopBtn: 'RANKS #11+',
     loadMoreBtn: 'LOAD MORE RANKS',
     noAfterTopYet: 'No ranks #11+ recorded yet.',
-    bugTeaserCta: 'BUGS ESCAPED! CLICK TO PLAY >',
-    bugTeaserAria: 'Play Bug Ninja pixel arcade mini-game',
-    bugHopperLabel1: 'Catch red bug — Play Bug Ninja',
-    bugHopperLabel2: 'Catch warning bug — Play Bug Ninja',
-    bugHopperLabel3: 'Catch glitch zap — Play Bug Ninja',
+    bugTeaserCta: 'SWIPE A BUG TO PLAY >',
+    bugTeaserAria: 'Swipe a bug or enter Bug Ninja pixel arcade mini-game',
     notFoundTitle: 'Project Not Found (404)',
     notFoundBody: 'The requested project could not be located.'
   }
@@ -119,116 +121,26 @@ const DEFAULT_LANGUAGES = [
   }
 ];
 
-const BUG_SPRITE_PALETTE = {
-  R: '#F05252',
-  K: '#7F1D1D',
-  Y: '#FCD34D',
-  A: '#B45309',
-  C: '#76E4F7',
-  V: '#0D111A',
-  W: '#F3F6FA'
-};
-
-const HOME_BUG_MATRICES = {
-  bug: [
-    '...R........R...',
-    '....R......R....',
-    '.....RRRRRR.....',
-    '....RRRRRRRR....',
-    '..RRKKRRRRKKRR..',
-    '.RRKWWKKKKWWKRR.',
-    '.RRRRRRRRRRRRRR.',
-    'RRRRKRRRRRRKRRRR',
-    'RR.RRKRRRRKRR.RR',
-    'RR.RRRRRRRRRR.RR',
-    '...RRRRKKRRRR...',
-    '..RR.RRRRRR.RR..',
-    '.RR..RR..RR..RR.',
-    '.....R....R.....',
-    '....R......R....',
-    '................'
-  ],
-  warning: [
-    '.......YY.......',
-    '......YAAY......',
-    '.....YAYYAY.....',
-    '.....YA..AY.....',
-    '....YAYVVYAY....',
-    '....YAYVVYAY....',
-    '...YAYYVVYYAY...',
-    '...YAYYVVYYAY...',
-    '..YAYYYVVYYYAY..',
-    '..YAYYYYYYYYAY..',
-    '.YAYYYYVVYYYYAY.',
-    '.YAYYYYVVYYYYAY.',
-    'YAYYYYYYYYYYYYAY',
-    'YYYYYYYYYYYYYYYY',
-    '.AAAAAAAAAAAAAA.',
-    '................'
-  ],
-  zap: [
-    '.......YYYYYY...',
-    '......YYYYYY....',
-    '.....YYYYYY.....',
-    '....YYYYYY......',
-    '...YYYYYYC......',
-    '..YYYYYYYYYY....',
-    '.YYYYYYYYYYYY...',
-    '....CCCYYYYY....',
-    '......YYYYY.....',
-    '.....YYYYY......',
-    '....YYYYY.......',
-    '...YYYYR........',
-    '..YYYY..........',
-    '.YYY............',
-    '.Y..............',
-    '................'
-  ]
-};
-
-function renderPixelMatrixSvg(rows, className = 'bug-sprite') {
-  const rects = [];
-  for (let y = 0; y < rows.length; y++) {
-    const row = rows[y];
-    let x = 0;
-    while (x < row.length) {
-      const ch = row[x];
-      const fill = BUG_SPRITE_PALETTE[ch];
-      if (!fill) {
-        x++;
-        continue;
-      }
-      let w = 1;
-      while (x + w < row.length && row[x + w] === ch) {
-        w++;
-      }
-      rects.push(`<rect x="${x}" y="${y}" width="${w}" height="1" fill="${fill}"/>`);
-      x += w;
-    }
-  }
-  return `<svg class="${className}" width="32" height="32" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${rects.join('')}</svg>`;
-}
-
 function pickField(row, base, lang) {
   return lang === 'fa' ? row[`${base}_fa`] || row[`${base}_en`] || '' : row[`${base}_en`] || row[`${base}_fa`] || '';
 }
 
-function renderCodeEmblemSvg() {
+function renderCodeEmblemSvg(pal = THEME_PALETTES.cyber) {
   return `<svg class="pixel-emblem" width="56" height="56" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-    <rect x="4" y="4" width="2" height="2" fill="#68F2A5"/>
-    <rect x="2" y="6" width="2" height="2" fill="#68F2A5"/>
-    <rect x="0" y="8" width="2" height="2" fill="#68F2A5"/>
-    <rect x="2" y="10" width="2" height="2" fill="#68F2A5"/>
-    <rect x="4" y="12" width="2" height="2" fill="#68F2A5"/>
-    <rect x="9" y="3" width="2" height="2" fill="#76E4F7"/>
-    <rect x="8" y="5" width="2" height="3" fill="#76E4F7"/>
-    <rect x="7" y="8" width="2" height="3" fill="#76E4F7"/>
-    <rect x="6" y="11" width="2" height="2" fill="#76E4F7"/>
-    <rect x="10" y="4" width="2" height="2" fill="#68F2A5"/>
-    <rect x="12" y="6" width="2" height="2" fill="#68F2A5"/>
-    <rect x="14" y="8" width="2" height="2" fill="#68F2A5"/>
-    <rect x="12" y="10" width="2" height="2" fill="#68F2A5"/>
-    <rect x="10" y="12" width="2" height="2" fill="#68F2A5"/>
+    <rect x="4" y="4" width="2" height="2" fill="${pal.primary}"/>
+    <rect x="2" y="6" width="2" height="2" fill="${pal.primary}"/>
+    <rect x="0" y="8" width="2" height="2" fill="${pal.primary}"/>
+    <rect x="2" y="10" width="2" height="2" fill="${pal.primary}"/>
+    <rect x="4" y="12" width="2" height="2" fill="${pal.primary}"/>
+    <rect x="9" y="3" width="2" height="2" fill="${pal.secondary}"/>
+    <rect x="8" y="5" width="2" height="3" fill="${pal.secondary}"/>
+    <rect x="7" y="8" width="2" height="3" fill="${pal.secondary}"/>
+    <rect x="6" y="11" width="2" height="2" fill="${pal.secondary}"/>
+    <rect x="10" y="4" width="2" height="2" fill="${pal.primary}"/>
+    <rect x="12" y="6" width="2" height="2" fill="${pal.primary}"/>
+    <rect x="14" y="8" width="2" height="2" fill="${pal.primary}"/>
+    <rect x="12" y="10" width="2" height="2" fill="${pal.primary}"/>
+    <rect x="10" y="12" width="2" height="2" fill="${pal.primary}"/>
   </svg>`;
 }
 
@@ -439,6 +351,7 @@ export function renderPortfolioHtml({
   const activeTheme = SITE_CONFIG.themes.includes(profile.active_theme)
     ? profile.active_theme
     : SITE_CONFIG.defaultTheme;
+  const activePalette = THEME_PALETTES[activeTheme] || THEME_PALETTES.cyber;
 
   const selectedProject = projectSlug ? projects.find((p) => p.slug === projectSlug) : null;
   const isProjectNotFound = Boolean(projectSlug && !selectedProject);
@@ -572,7 +485,7 @@ export function renderPortfolioHtml({
       <section id="view-home" class="view active" aria-labelledby="home-name">
         <div class="pixel-stars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="home-hero">
-          <div class="home-emblem">${renderCodeEmblemSvg()}</div>
+          <div class="home-emblem">${renderCodeEmblemSvg(activePalette)}</div>
           <h1 id="home-name" class="home-title">${escapeHtml(ownerName)}</h1>
           <p class="home-subtitle">${escapeHtml(t.homeSubtitle)}<span class="pixel-cursor" aria-hidden="true">_</span></p>
         </div>
@@ -584,19 +497,8 @@ export function renderPortfolioHtml({
           <a class="pixel-menu-btn is-external" href="${escapeHtml(SITE_CONFIG.repoUrl)}" target="_blank" rel="noopener noreferrer"><span>${escapeHtml(t.menuRepo)}</span><span class="menu-arrow" aria-hidden="true">&gt;</span></a>
         </nav>
         <div class="home-bug-stage" id="home-bug-stage">
-          <button type="button" class="bug-hopper bug-hopper-1" data-view="game" aria-label="${escapeHtml(t.bugHopperLabel1)}">
-            ${renderPixelMatrixSvg(HOME_BUG_MATRICES.bug, 'bug-sprite')}
-            <span class="bug-shadow" aria-hidden="true"></span>
-          </button>
-          <button type="button" class="bug-hopper bug-hopper-2" data-view="game" aria-label="${escapeHtml(t.bugHopperLabel2)}">
-            ${renderPixelMatrixSvg(HOME_BUG_MATRICES.warning, 'bug-sprite')}
-            <span class="bug-shadow" aria-hidden="true"></span>
-          </button>
-          <button type="button" class="bug-hopper bug-hopper-3" data-view="game" aria-label="${escapeHtml(t.bugHopperLabel3)}">
-            ${renderPixelMatrixSvg(HOME_BUG_MATRICES.zap, 'bug-sprite')}
-            <span class="bug-shadow" aria-hidden="true"></span>
-          </button>
-          <button type="button" class="bug-teaser-pill" data-view="game" aria-label="${escapeHtml(t.bugTeaserAria)}">${escapeHtml(t.bugTeaserCta)}</button>
+          <canvas id="home-bug-canvas" class="home-bug-canvas" width="420" height="140" aria-label="${escapeHtml(t.bugTeaserAria)}"></canvas>
+          <button type="button" class="bug-teaser-hint" data-view="game" aria-label="${escapeHtml(t.bugTeaserAria)}">${escapeHtml(t.bugTeaserCta)}</button>
         </div>
         <footer class="home-footer">
           <span>v1.0</span>
@@ -711,6 +613,23 @@ export function renderPortfolioHtml({
         <div id="game-play-pane" class="game-pane">
           <div class="game-hud" aria-live="polite">
             <div class="hud-score" id="hud-score">${escapeHtml(t.scoreLabel)}: 0</div>
+            <div class="hud-controls">
+              <button type="button" id="btn-mute-sfx" class="hud-icon-btn" aria-pressed="false" aria-label="${escapeHtml(t.muteLabel)}" title="${escapeHtml(t.muteLabel)}">
+                <svg width="14" height="14" viewBox="0 0 14 14" shape-rendering="crispEdges" aria-hidden="true">
+                  <rect x="1" y="5" width="3" height="4" fill="currentColor"/>
+                  <rect x="4" y="3" width="2" height="8" fill="currentColor"/>
+                  <rect x="6" y="2" width="2" height="10" fill="currentColor"/>
+                  <rect x="9" y="5" width="2" height="4" fill="currentColor"/>
+                  <rect x="12" y="3" width="2" height="8" fill="currentColor"/>
+                </svg>
+              </button>
+              <button type="button" id="btn-pause-game" class="hud-icon-btn" aria-pressed="false" aria-label="${escapeHtml(t.pauseLabel)}" title="${escapeHtml(t.pauseLabel)}" disabled>
+                <svg width="14" height="14" viewBox="0 0 14 14" shape-rendering="crispEdges" aria-hidden="true">
+                  <rect x="3" y="2" width="3" height="10" fill="currentColor"/>
+                  <rect x="8" y="2" width="3" height="10" fill="currentColor"/>
+                </svg>
+              </button>
+            </div>
             <div class="hud-lives" id="hud-lives" aria-label="${escapeHtml(t.livesLabel)}">♥♥♥</div>
           </div>
 
@@ -803,7 +722,7 @@ export function renderPortfolioHtml({
   <meta name="description" content="${escapeHtml(pageDesc)}" />
   <meta name="keywords" content="${escapeHtml(mergedKeywords)}" />
   <meta name="robots" content="${isProjectNotFound ? 'noindex, follow' : 'index, follow'}" />
-  <meta name="theme-color" content="#0D111A" />
+  <meta name="theme-color" content="${escapeHtml(activePalette.bg)}" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
   <link rel="alternate" hreflang="fa" href="${escapeHtml(faAltUrl)}" />

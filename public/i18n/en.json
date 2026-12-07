@@ -29,9 +29,14 @@
   "loadingScores": "LOADING...",
   "noAfterTopYet": "NO SCORES BEYOND #10 YET.",
   "shareScoreBtn": "SHARE CHALLENGE",
+  "shareTitle": "Bug Ninja — Score Challenge",
   "copiedMsg": "COPIED!",
   "shareChallengeTpl": "Bug Ninja: {score} pts — Rank #{rank}! Beat my score!",
   "shareChallengeNoRankTpl": "Bug Ninja: {score} pts! Beat my score!",
+  "muteLabel": "Mute game audio",
+  "unmuteLabel": "Unmute game audio",
+  "pauseLabel": "Pause game",
+  "resumeLabel": "Resume game",
   "waveShort": "W{wave}",
   "youTag": "YOU"
 }

@@ -1,6 +1,34 @@
-import { BugNinjaGame } from './games/bug-ninja.js';
+import { BugNinjaGame, HomeBugTeaser } from './games/bug-ninja.js';
 
 const VIEWS = ['home', 'about', 'projects', 'game', 'connect'];
+
+const ICON_SOUND_ON =
+  '<rect x="1" y="5" width="3" height="4" fill="currentColor"/>' +
+  '<rect x="4" y="3" width="2" height="8" fill="currentColor"/>' +
+  '<rect x="6" y="2" width="2" height="10" fill="currentColor"/>' +
+  '<rect x="9" y="5" width="2" height="4" fill="currentColor"/>' +
+  '<rect x="12" y="3" width="2" height="8" fill="currentColor"/>';
+
+const ICON_SOUND_OFF =
+  '<rect x="1" y="5" width="3" height="4" fill="currentColor"/>' +
+  '<rect x="4" y="3" width="2" height="8" fill="currentColor"/>' +
+  '<rect x="6" y="2" width="2" height="10" fill="currentColor"/>' +
+  '<rect x="9" y="4" width="2" height="2" fill="currentColor"/>' +
+  '<rect x="12" y="4" width="2" height="2" fill="currentColor"/>' +
+  '<rect x="10" y="6" width="3" height="2" fill="currentColor"/>' +
+  '<rect x="9" y="8" width="2" height="2" fill="currentColor"/>' +
+  '<rect x="12" y="8" width="2" height="2" fill="currentColor"/>';
+
+const ICON_PAUSE =
+  '<rect x="3" y="2" width="3" height="10" fill="currentColor"/>' +
+  '<rect x="8" y="2" width="3" height="10" fill="currentColor"/>';
+
+const ICON_PLAY =
+  '<rect x="3" y="2" width="2" height="10" fill="currentColor"/>' +
+  '<rect x="5" y="3" width="2" height="8" fill="currentColor"/>' +
+  '<rect x="7" y="4" width="2" height="6" fill="currentColor"/>' +
+  '<rect x="9" y="5" width="2" height="4" fill="currentColor"/>' +
+  '<rect x="11" y="6" width="1" height="2" fill="currentColor"/>';
 
 async function init() {
   const lang = document.body.dataset.lang === 'en' ? 'en' : 'fa';
@@ -49,6 +77,8 @@ async function init() {
   const startOverlay = document.getElementById('game-start-overlay');
   const btnStartGame = document.getElementById('btn-start-game');
   let game = null;
+  let homeTeaser = null;
+  let routeToView = null;
 
   const showView = (name, { syncHash = true, focusGame = false } = {}) => {
     const target = viewEls[name] ? name : 'home';
@@ -63,6 +93,9 @@ async function init() {
     }
 
     const isHome = target === 'home';
+    if (isHome) homeTeaser?.start();
+    else homeTeaser?.stop();
+
     topBar?.classList.toggle('is-home', isHome);
     if (topTitle) topTitle.textContent = isHome ? '' : getViewTitle(target);
 
@@ -78,28 +111,16 @@ async function init() {
       btnStartGame.focus({ preventScroll: true });
     }
   };
+  routeToView = showView;
 
   if (viewEls.home) {
     document.body.classList.add('js-views-ready');
 
-    let teaserTimer = null;
     for (const trigger of document.querySelectorAll('[data-view]')) {
       trigger.addEventListener('click', (e) => {
         const target = trigger.dataset.view;
         if (!target || !viewEls[target]) return;
         e.preventDefault();
-
-        if (trigger.closest('#home-bug-stage')) {
-          trigger.classList.add('is-slashed');
-          if (teaserTimer) clearTimeout(teaserTimer);
-          const delay = reducedMotion ? 0 : 120;
-          teaserTimer = setTimeout(() => {
-            trigger.classList.remove('is-slashed');
-            showView(target, { focusGame: true });
-          }, delay);
-          return;
-        }
-
         showView(target, { focusGame: target === 'game' });
       });
     }
@@ -146,6 +167,8 @@ async function init() {
   const overPane = document.getElementById('game-over-pane');
   const hudScore = document.getElementById('hud-score');
   const hudLives = document.getElementById('hud-lives');
+  const btnMuteSfx = document.getElementById('btn-mute-sfx');
+  const btnPauseGame = document.getElementById('btn-pause-game');
   const finalScoreVal = document.getElementById('final-score-val');
   const scoreForm = document.getElementById('score-form');
   const nameInput = document.getElementById('player-name-input');
@@ -422,7 +445,24 @@ async function init() {
       ? i18n.shareChallengeTpl || 'Bug Ninja: {score} pts — Rank #{rank}! Beat my score!'
       : i18n.shareChallengeNoRankTpl || 'Bug Ninja: {score} pts! Beat my score!';
     const body = tpl.replace('{score}', String(scoreVal)).replace('{rank}', String(rankVal || ''));
-    const shareText = `${body}\n${window.location.origin}/${lang}/#game`;
+    const shareUrl = `${window.location.origin}/${lang}/#game`;
+    const shareText = `${body}\n${shareUrl}`;
+    const isMobileDevice =
+      Boolean(window.matchMedia?.('(pointer: coarse)')?.matches) ||
+      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
+
+    if (typeof navigator.share === 'function' && isMobileDevice) {
+      try {
+        await navigator.share({
+          title: i18n.shareTitle || (lang === 'fa' ? 'باگ نینجا' : 'Bug Ninja'),
+          text: body,
+          url: shareUrl
+        });
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
 
     let copied = false;
     if (navigator.clipboard?.writeText) {
@@ -460,9 +500,45 @@ async function init() {
     }
   };
 
+  let isMuted = false;
+  try {
+    isMuted = localStorage.getItem('bh_sfx_muted') === '1';
+  } catch {
+    isMuted = false;
+  }
+
+  const syncMuteBtn = () => {
+    if (!btnMuteSfx) return;
+    btnMuteSfx.setAttribute('aria-pressed', String(isMuted));
+    const label = isMuted
+      ? i18n.unmuteLabel || (lang === 'fa' ? 'وصل صدای بازی' : 'Unmute game audio')
+      : i18n.muteLabel || (lang === 'fa' ? 'قطع صدای بازی' : 'Mute game audio');
+    btnMuteSfx.setAttribute('aria-label', label);
+    btnMuteSfx.setAttribute('title', label);
+    const svg = btnMuteSfx.querySelector('svg');
+    if (svg) svg.innerHTML = isMuted ? ICON_SOUND_OFF : ICON_SOUND_ON;
+  };
+
+  const syncPauseBtn = (state) => {
+    if (!btnPauseGame) return;
+    const active = state === 'playing' || state === 'paused';
+    const isPaused = state === 'paused';
+    btnPauseGame.disabled = !active;
+    btnPauseGame.setAttribute('aria-pressed', String(isPaused));
+    const label = isPaused
+      ? i18n.resumeLabel || (lang === 'fa' ? 'ادامه بازی' : 'Resume game')
+      : i18n.pauseLabel || (lang === 'fa' ? 'توقف بازی' : 'Pause game');
+    btnPauseGame.setAttribute('aria-label', label);
+    btnPauseGame.setAttribute('title', label);
+    const svg = btnPauseGame.querySelector('svg');
+    if (svg) svg.innerHTML = isPaused ? ICON_PLAY : ICON_PAUSE;
+  };
+
   game = new BugNinjaGame({
     canvas,
     i18n,
+    muted: isMuted,
+    onStateChange: syncPauseBtn,
     onHudUpdate: ({ score, lives }) => {
       if (hudScore) {
         hudScore.textContent = scoreHasPrefix ? `${scorePrefix}${score}` : String(score);
@@ -512,6 +588,39 @@ async function init() {
     const dx = Math.floor((el.width - dw) / 2);
     const dy = Math.floor((el.height - dh) / 2);
     ctx.drawImage(sprite, dx, dy, dw, dh);
+  });
+
+  const homeBugCanvas = document.getElementById('home-bug-canvas');
+  if (homeBugCanvas) {
+    homeTeaser = new HomeBugTeaser({
+      canvas: homeBugCanvas,
+      sprites: game.sprites,
+      i18n,
+      muted: isMuted,
+      onBugHit: () => {
+        routeToView?.('game', { focusGame: true });
+      }
+    });
+    if (viewEls.home?.classList.contains('active')) {
+      homeTeaser.start();
+    }
+  }
+
+  syncMuteBtn();
+  syncPauseBtn(game.state);
+
+  btnMuteSfx?.addEventListener('click', () => {
+    isMuted = !isMuted;
+    game.setMuted(isMuted);
+    homeTeaser?.setMuted(isMuted);
+    try {
+      localStorage.setItem('bh_sfx_muted', isMuted ? '1' : '0');
+    } catch {}
+    syncMuteBtn();
+  });
+
+  btnPauseGame?.addEventListener('click', () => {
+    game.togglePause();
   });
 
   btnStartGame?.addEventListener('click', startPlay);

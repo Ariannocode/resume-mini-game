@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SITE_CONFIG } from '../site.config.js';
+import { readFileSync } from 'node:fs';
+import { SITE_CONFIG, THEME_PALETTES } from '../site.config.js';
 import { sanitizeUrl } from '../src/config/security.js';
 import { matchesAdminSecretPath } from '../src/routes/admin.js';
 import { issueGameToken, sanitizePlayerName, validateScoreSubmission, verifyGameToken } from '../src/routes/game.js';
@@ -138,10 +139,8 @@ test('Edge SSR & SEO outputs render bilingual hreflang, JSON-LD, sitemap, and ll
   assert.match(htmlFa, /class="lang-meter-fill" style="width:60%"/);
   assert.match(htmlFa, /آلمانی/);
   assert.match(htmlFa, /id="home-bug-stage"/);
-  assert.match(htmlFa, /bug-hopper-1/);
-  assert.match(htmlFa, /bug-hopper-2/);
-  assert.match(htmlFa, /bug-hopper-3/);
-  assert.match(htmlFa, /bug-teaser-pill[^>]*data-view="game"/);
+  assert.match(htmlFa, /id="home-bug-canvas"/);
+  assert.match(htmlFa, /bug-teaser-hint[^>]*data-view="game"/);
   assert.match(htmlFa, /id="player-rank-banner"/);
   assert.match(htmlFa, /id="btn-share-score"/);
   assert.match(htmlFa, /id="leaderboard-after-section"/);
@@ -149,6 +148,8 @@ test('Edge SSR & SEO outputs render bilingual hreflang, JSON-LD, sitemap, and ll
   assert.match(htmlFa, /id="leaderboard-after-list" start="11"/);
   assert.match(htmlFa, /Challenger11/);
   assert.match(htmlFa, /id="btn-load-more-scores" class="pixel-btn btn-mini lb-load-more"/);
+  assert.match(htmlFa, /id="btn-mute-sfx"/);
+  assert.match(htmlFa, /id="btn-pause-game"[^>]*disabled/);
 
   const htmlEn = renderPortfolioHtml({
     origin: 'https://example.workers.dev',
@@ -160,6 +161,8 @@ test('Edge SSR & SEO outputs render bilingual hreflang, JSON-LD, sitemap, and ll
   assert.match(htmlEn, /Persian \(Farsi\)/);
   assert.match(htmlEn, /"knowsLanguage":\[/);
   assert.match(htmlEn, /id="home-bug-stage"/);
+  assert.match(htmlEn, /id="btn-mute-sfx"/);
+  assert.match(htmlEn, /id="btn-pause-game"[^>]*disabled/);
 
   const htmlProj = renderPortfolioHtml({
     origin: 'https://example.workers.dev',
@@ -188,4 +191,68 @@ test('Edge SSR & SEO outputs render bilingual hreflang, JSON-LD, sitemap, and ll
   const svg = renderOgCardSvg(sampleData.profile, 'en');
   assert.match(svg, /<svg/);
   assert.match(svg, /BUG NINJA/);
+});
+
+test('All 4 themes render matching SSR data-theme, theme-color, and OG card palettes with safe fallback', () => {
+  for (const themeKey of ['cyber', 'amber', 'handheld', 'sakura']) {
+    const pal = THEME_PALETTES[themeKey];
+    const themedData = {
+      ...sampleData,
+      profile: { ...sampleData.profile, active_theme: themeKey }
+    };
+
+    const html = renderPortfolioHtml({
+      origin: 'https://example.workers.dev',
+      lang: 'en',
+      data: themedData
+    });
+    assert.match(html, new RegExp(`<html lang="en" dir="ltr" data-theme="${themeKey}">`));
+    assert.match(html, new RegExp(`<meta name="theme-color" content="${pal.bg}" />`));
+
+    const ogSvg = renderOgCardSvg(themedData.profile, 'en');
+    assert.match(ogSvg, new RegExp(`fill="${pal.bg}"`));
+    assert.match(ogSvg, new RegExp(`stroke="${pal.primary}"`));
+    assert.match(ogSvg, new RegExp(`fill="${pal.secondary}"`));
+    assert.match(ogSvg, new RegExp(`stroke="${pal.danger}"`));
+  }
+
+  // Invalid theme safely falls back to cyber
+  const invalidData = {
+    ...sampleData,
+    profile: { ...sampleData.profile, active_theme: 'retro-unknown' }
+  };
+  const fallbackHtml = renderPortfolioHtml({
+    origin: 'https://example.workers.dev',
+    lang: 'fa',
+    data: invalidData
+  });
+  assert.match(fallbackHtml, /<html lang="fa" dir="rtl" data-theme="cyber">/);
+  assert.match(fallbackHtml, new RegExp(`<meta name="theme-color" content="${THEME_PALETTES.cyber.bg}" />`));
+
+  const fallbackOg = renderOgCardSvg(invalidData.profile, 'fa');
+  assert.match(fallbackOg, new RegExp(`fill="${THEME_PALETTES.cyber.bg}"`));
+  assert.match(fallbackOg, new RegExp(`stroke="${THEME_PALETTES.cyber.primary}"`));
+});
+
+test('i18n dictionaries maintain strict EN/FA key parity including HUD and share keys', () => {
+  const enJson = JSON.parse(readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'));
+  const faJson = JSON.parse(readFileSync(new URL('../public/i18n/fa.json', import.meta.url), 'utf8'));
+
+  const enKeys = Object.keys(enJson).sort();
+  const faKeys = Object.keys(faJson).sort();
+  assert.deepEqual(enKeys, faKeys);
+
+  for (const requiredKey of ['muteLabel', 'unmuteLabel', 'pauseLabel', 'resumeLabel', 'shareTitle']) {
+    assert.ok(requiredKey in enJson, `Missing ${requiredKey} in en.json`);
+    assert.ok(requiredKey in faJson, `Missing ${requiredKey} in fa.json`);
+  }
+
+  for (const key of enKeys) {
+    assert.equal(typeof enJson[key], 'string');
+    assert.equal(typeof faJson[key], 'string');
+    if (key !== 'titleHome') {
+      assert.ok(enJson[key].trim().length > 0, `Empty EN string for ${key}`);
+      assert.ok(faJson[key].trim().length > 0, `Empty FA string for ${key}`);
+    }
+  }
 });

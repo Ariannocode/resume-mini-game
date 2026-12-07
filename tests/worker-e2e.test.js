@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/index.js';
-import { SITE_CONFIG } from '../site.config.js';
+import { SITE_CONFIG, THEME_PALETTES } from '../site.config.js';
 import { hashPassword, randomHex } from '../src/auth/crypto.js';
 import { generateTotpCode, generateTotpSecret } from '../src/auth/totp.js';
 
@@ -585,6 +585,8 @@ test('E2E (1): Edge SSR bilingual pages, project detail/404, SEO discovery endpo
   assert.match(faHtml, /about-languages-card/);
   assert.match(faHtml, /id="home-bug-stage"/);
   assert.match(faHtml, /data-view="game"/);
+  assert.match(faHtml, /id="btn-mute-sfx"/);
+  assert.match(faHtml, /id="btn-pause-game"[^>]*disabled/);
   assert.match(faHtml, /پورتفولیوی پیکسلی \+ Packet Hero/);
   assert.equal(kv.stats.puts, 1, 'Initial SSR should populate portfolio snapshot in KV once');
 
@@ -601,10 +603,13 @@ test('E2E (1): Edge SSR bilingual pages, project detail/404, SEO discovery endpo
   assert.match(enHtml, /about-languages-card/);
   assert.match(enHtml, /Persian \(Farsi\)/);
   assert.match(enHtml, /id="home-bug-stage"/);
-  assert.match(enHtml, /bug-hopper-1/);
+  assert.match(enHtml, /id="home-bug-canvas"/);
+  assert.match(enHtml, /bug-teaser-hint/);
   assert.match(enHtml, /id="view-projects"/);
   assert.match(enHtml, /id="view-connect"/);
   assert.match(enHtml, /id="view-game"/);
+  assert.match(enHtml, /id="btn-mute-sfx"/);
+  assert.match(enHtml, /id="btn-pause-game"[^>]*disabled/);
   assert.match(enHtml, /id="bug-ninja-canvas"/);
   assert.match(enHtml, /id="leaderboard-after-section"/);
   assert.match(enHtml, /id="btn-toggle-after-top"/);
@@ -1122,18 +1127,55 @@ test('E2E (3): Hidden admin gate, 2FA login + TOTP, bootstrap, profile update, C
       env
     );
     assert.equal(updateRes.status, 200);
-    assert.equal((await updateRes.json()).ok, true);
+    const updateBody = await updateRes.json();
+    assert.equal(updateBody.ok, true);
+    assert.equal(updateBody.active_theme, 'cyber');
     assert.equal(kv.store.has('portfolio_snapshot_v2'), false, 'Profile update must invalidate KV cache');
 
-    // Verify public SSR immediately reflects updated profile, game helper, and no anonymous checkbox
+    // Verify public SSR immediately reflects updated profile, cyber fallback, game helper, and no anonymous checkbox
     const updatedEnRes = await worker.fetch(makeRequest('/en/'), env);
     assert.equal(updatedEnRes.status, 200);
     const updatedEnHtml = await updatedEnRes.text();
     assert.match(updatedEnHtml, /Arian Updated/);
     assert.match(updatedEnHtml, /Edge Systems Architect/);
     assert.match(updatedEnHtml, /data-theme="cyber"/);
+    assert.match(updatedEnHtml, new RegExp(`<meta name="theme-color" content="${THEME_PALETTES.cyber.bg}" />`));
     assert.match(updatedEnHtml, /game-helper/);
     assert.doesNotMatch(updatedEnHtml, /anon-checkbox/);
+
+    // 6a. Admin PUT /api/admin/profile accepts amber, handheld, and sakura and updates SSR + /og-card.svg
+    for (const themeKey of ['amber', 'handheld', 'sakura']) {
+      const pal = THEME_PALETTES[themeKey];
+      const themeUpdateRes = await worker.fetch(
+        makeRequest('/api/admin/profile', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: ORIGIN,
+            Cookie: sessionCookie
+          },
+          body: JSON.stringify({ ...updatedProfile, active_theme: themeKey })
+        }),
+        env
+      );
+      assert.equal(themeUpdateRes.status, 200);
+      const themeUpdateBody = await themeUpdateRes.json();
+      assert.equal(themeUpdateBody.ok, true);
+      assert.equal(themeUpdateBody.active_theme, themeKey);
+      assert.equal(kv.store.has('portfolio_snapshot_v2'), false);
+
+      const themedSsrRes = await worker.fetch(makeRequest('/en/'), env);
+      assert.equal(themedSsrRes.status, 200);
+      const themedSsrHtml = await themedSsrRes.text();
+      assert.match(themedSsrHtml, new RegExp(`data-theme="${themeKey}"`));
+      assert.match(themedSsrHtml, new RegExp(`<meta name="theme-color" content="${pal.bg}" />`));
+
+      const themedOgRes = await worker.fetch(makeRequest('/og-card.svg?lang=en'), env);
+      assert.equal(themedOgRes.status, 200);
+      const themedOgSvg = await themedOgRes.text();
+      assert.match(themedOgSvg, new RegExp(`fill="${pal.bg}"`));
+      assert.match(themedOgSvg, new RegExp(`stroke="${pal.primary}"`));
+    }
 
     // 6b. Admin manual score creation, editing, and full participant listing
     const manualScoreRes = await worker.fetch(
