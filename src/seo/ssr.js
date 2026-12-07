@@ -1,4 +1,4 @@
-import { SITE_CONFIG } from '../../site.config.js';
+import { SITE_CONFIG, THEME_PALETTES } from '../../site.config.js';
 import { escapeHtml, sanitizeAvatarData, sanitizeUrl } from '../config/security.js';
 
 const UI_TEXT = {
@@ -6,16 +6,17 @@ const UI_TEXT = {
     backBtn: 'بازگشت <',
     langSwitch: 'EN',
     langSwitchLabel: 'EN — Switch to English',
-    homeSubtitle: 'وب‌سایت رزومه',
+    homeSubtitle: 'رزومه تعاملی // آرکید',
     menuAbout: 'درباره من',
     menuProjects: 'پروژه‌ها',
-    menuGame: 'شروع بازی',
+    menuGame: 'شکار باگ‌ها (باگ نینجا)',
     menuConnect: 'ارتباط با من',
     menuRepo: 'مخزن گیت‌هاب',
     printCta: 'چاپ / خروجی PDF',
     expTitle: 'سوابق شغلی',
     eduTitle: 'تحصیلات',
     skillTitle: 'مهارت‌های فنی',
+    langTitle: 'زبان‌ها',
     projectsTitle: 'پروژه‌ها',
     viewProject: 'جزئیات پروژه',
     repoLink: 'سورس کد',
@@ -26,6 +27,10 @@ const UI_TEXT = {
     gameSubtitle: 'باگ‌ها (قرمز/هشدار/گلیچ) را ببرید (+۱۰) و از فایل‌های سالم کد دوری کنید!',
     scoreLabel: 'امتیاز',
     livesLabel: 'جان',
+    muteLabel: 'قطع صدای بازی',
+    unmuteLabel: 'وصل صدای بازی',
+    pauseLabel: 'توقف بازی',
+    resumeLabel: 'ادامه بازی',
     startBtn: 'شروع بازی',
     playAgainBtn: 'بازی مجدد',
     gameOverTitle: 'پایان بازی',
@@ -36,7 +41,13 @@ const UI_TEXT = {
     helperAvoidTitle: 'نزن (-۱ جان)',
     helperAvoidDesc: 'کد سالم (Python، PHP، </>، Django)',
     submitScoreBtn: 'ثبت امتیاز',
+    shareScoreBtn: 'اشتراک رکورد',
     leaderboardTitle: 'جدول برترین‌ها',
+    afterTopBtn: 'رتبه‌های ۱۱ به بعد',
+    loadMoreBtn: 'مشاهده رتبه‌های بیشتر',
+    noAfterTopYet: 'هنوز امتیازی در رتبه‌های ۱۱ به بعد ثبت نشده است.',
+    bugTeaserCta: 'باگ‌ها رو ببر و وارد بازی شو >',
+    bugTeaserAria: 'ورود به مینی‌گیم باگ نینجا و شکار باگ‌ها',
     notFoundTitle: 'پروژه پیدا نشد (404)',
     notFoundBody: 'پروژه مورد نظر در حال حاضر موجود نیست.'
   },
@@ -44,16 +55,17 @@ const UI_TEXT = {
     backBtn: '< BACK',
     langSwitch: 'فا',
     langSwitchLabel: 'فا — تغییر به فارسی',
-    homeSubtitle: 'RESUME WEBSITE',
+    homeSubtitle: 'INTERACTIVE RESUME // ARCADE',
     menuAbout: 'ABOUT ME',
     menuProjects: 'PROJECTS',
-    menuGame: 'PLAY A GAME',
+    menuGame: 'PLAY BUG NINJA',
     menuConnect: "LET'S CONNECT",
     menuRepo: 'GITHUB REPOSITORY',
     printCta: 'PRINT / SAVE PDF',
     expTitle: 'EXPERIENCE',
     eduTitle: 'EDUCATION',
     skillTitle: 'SKILLS',
+    langTitle: 'LANGUAGES',
     projectsTitle: 'PROJECTS',
     viewProject: 'DETAILS',
     repoLink: 'SOURCE CODE',
@@ -64,6 +76,10 @@ const UI_TEXT = {
     gameSubtitle: 'Slash bugs (beetle, warning, glitch) for +10 pts. Avoid healthy code files!',
     scoreLabel: 'SCORE',
     livesLabel: 'LIVES',
+    muteLabel: 'Mute game audio',
+    unmuteLabel: 'Unmute game audio',
+    pauseLabel: 'Pause game',
+    resumeLabel: 'Resume game',
     startBtn: 'START GAME',
     playAgainBtn: 'PLAY AGAIN',
     gameOverTitle: 'GAME OVER',
@@ -74,32 +90,57 @@ const UI_TEXT = {
     helperAvoidTitle: 'AVOID (-1 ♥)',
     helperAvoidDesc: 'Healthy Code (Python, PHP, </>, Django)',
     submitScoreBtn: 'SUBMIT SCORE',
+    shareScoreBtn: 'SHARE SCORE',
     leaderboardTitle: 'TOP SCORES',
+    afterTopBtn: 'RANKS #11+',
+    loadMoreBtn: 'LOAD MORE RANKS',
+    noAfterTopYet: 'No ranks #11+ recorded yet.',
+    bugTeaserCta: 'SWIPE A BUG TO PLAY >',
+    bugTeaserAria: 'Swipe a bug or enter Bug Ninja pixel arcade mini-game',
     notFoundTitle: 'Project Not Found (404)',
     notFoundBody: 'The requested project could not be located.'
   }
 };
 
+const DEFAULT_LANGUAGES = [
+  {
+    code: 'fa',
+    name_fa: 'فارسی',
+    name_en: 'Persian (Farsi)',
+    level_fa: 'زبان مادری',
+    level_en: 'Native',
+    proficiency: 100
+  },
+  {
+    code: 'en',
+    name_fa: 'انگلیسی',
+    name_en: 'English',
+    level_fa: 'مسلط (C1)',
+    level_en: 'Fluent (C1)',
+    proficiency: 85
+  }
+];
+
 function pickField(row, base, lang) {
   return lang === 'fa' ? row[`${base}_fa`] || row[`${base}_en`] || '' : row[`${base}_en`] || row[`${base}_fa`] || '';
 }
 
-function renderCodeEmblemSvg() {
+function renderCodeEmblemSvg(pal = THEME_PALETTES.cyber) {
   return `<svg class="pixel-emblem" width="56" height="56" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-    <rect x="4" y="4" width="2" height="2" fill="#68F2A5"/>
-    <rect x="2" y="6" width="2" height="2" fill="#68F2A5"/>
-    <rect x="0" y="8" width="2" height="2" fill="#68F2A5"/>
-    <rect x="2" y="10" width="2" height="2" fill="#68F2A5"/>
-    <rect x="4" y="12" width="2" height="2" fill="#68F2A5"/>
-    <rect x="9" y="3" width="2" height="2" fill="#76E4F7"/>
-    <rect x="8" y="5" width="2" height="3" fill="#76E4F7"/>
-    <rect x="7" y="8" width="2" height="3" fill="#76E4F7"/>
-    <rect x="6" y="11" width="2" height="2" fill="#76E4F7"/>
-    <rect x="10" y="4" width="2" height="2" fill="#68F2A5"/>
-    <rect x="12" y="6" width="2" height="2" fill="#68F2A5"/>
-    <rect x="14" y="8" width="2" height="2" fill="#68F2A5"/>
-    <rect x="12" y="10" width="2" height="2" fill="#68F2A5"/>
-    <rect x="10" y="12" width="2" height="2" fill="#68F2A5"/>
+    <rect x="4" y="4" width="2" height="2" fill="${pal.primary}"/>
+    <rect x="2" y="6" width="2" height="2" fill="${pal.primary}"/>
+    <rect x="0" y="8" width="2" height="2" fill="${pal.primary}"/>
+    <rect x="2" y="10" width="2" height="2" fill="${pal.primary}"/>
+    <rect x="4" y="12" width="2" height="2" fill="${pal.primary}"/>
+    <rect x="9" y="3" width="2" height="2" fill="${pal.secondary}"/>
+    <rect x="8" y="5" width="2" height="3" fill="${pal.secondary}"/>
+    <rect x="7" y="8" width="2" height="3" fill="${pal.secondary}"/>
+    <rect x="6" y="11" width="2" height="2" fill="${pal.secondary}"/>
+    <rect x="10" y="4" width="2" height="2" fill="${pal.primary}"/>
+    <rect x="12" y="6" width="2" height="2" fill="${pal.primary}"/>
+    <rect x="14" y="8" width="2" height="2" fill="${pal.primary}"/>
+    <rect x="12" y="10" width="2" height="2" fill="${pal.primary}"/>
+    <rect x="10" y="12" width="2" height="2" fill="${pal.primary}"/>
   </svg>`;
 }
 
@@ -221,20 +262,96 @@ function renderTimelineItems(items, safeLang) {
     .join('');
 }
 
-export function renderPortfolioHtml({ origin, lang, data, topScores = [], projectSlug = null }) {
+function renderLanguageItems(languages, safeLang) {
+  return languages
+    .map((item) => {
+      const rawName = pickField(item, 'name', safeLang);
+      const rawLevel = pickField(item, 'level', safeLang);
+      const name = escapeHtml(rawName);
+      const level = escapeHtml(rawLevel);
+      const code = escapeHtml(String(item.code || '').trim().toUpperCase());
+      const rawPct = Number(item.proficiency);
+      const pct = Number.isFinite(rawPct) ? Math.max(0, Math.min(100, Math.round(rawPct))) : 100;
+      const ariaLabel = escapeHtml(`${rawName} — ${rawLevel} (${pct}%)`);
+      return `
+              <li class="lang-item">
+                <div class="lang-row">
+                  <span class="lang-name">${name}</span>
+                  ${code ? `<span class="lang-code">${code}</span>` : ''}
+                  <span class="lang-level">${level}</span>
+                </div>
+                <div class="lang-meter" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${ariaLabel}">
+                  <span class="lang-meter-fill" style="width:${pct}%"></span>
+                </div>
+              </li>`;
+    })
+    .join('');
+}
+
+function renderLeaderboardItems(scores, startRank = 1, includeTopClasses = false) {
+  return scores
+    .map((s, idx) => {
+      const rankNum = startRank + idx;
+      const topClass = includeTopClasses && rankNum <= 3 ? ` class="lb-top-${rankNum}"` : '';
+      const wave = Number(s.wave_reached ?? s.wave);
+      const waveMeta = Number.isFinite(wave) && wave > 0 ? `<span class="lb-meta">W${wave}</span>` : '';
+      return `
+      <li${topClass}>
+        <span class="lb-rank">${String(rankNum).padStart(2, '0')}</span>
+        <span class="lb-name">${escapeHtml(s.player_name)}</span>
+        ${waveMeta}
+        <strong class="lb-score">${Number(s.score || 0)}</strong>
+      </li>`;
+    })
+    .join('');
+}
+
+export function renderPortfolioHtml({
+  origin,
+  lang,
+  data = {},
+  languages,
+  topScores = [],
+  afterTopScores = [],
+  totalScores,
+  projectSlug = null
+}) {
   const safeLang = lang === 'en' ? 'en' : 'fa';
   const otherLang = safeLang === 'fa' ? 'en' : 'fa';
   const dir = safeLang === 'fa' ? 'rtl' : 'ltr';
   const t = UI_TEXT[safeLang];
-  const { profile, resume, projects, links } = data;
+  const { profile = {}, resume = [], projects = [], links = [] } = data;
+  const fallbackLanguages =
+    Array.isArray(SITE_CONFIG.fallbackLanguages) && SITE_CONFIG.fallbackLanguages.length
+      ? SITE_CONFIG.fallbackLanguages
+      : DEFAULT_LANGUAGES;
+  const resolvedLanguages =
+    Array.isArray(languages) && languages.length
+      ? languages
+      : Array.isArray(data?.languages) && data.languages.length
+        ? data.languages
+        : fallbackLanguages;
 
   const ownerName = pickField(profile, 'display_name', safeLang);
   const headline = pickField(profile, 'headline', safeLang);
   const bio = pickField(profile, 'bio', safeLang);
-  const keywords = pickField(profile, 'seo_keywords', safeLang);
+  const rawKeywords = pickField(profile, 'seo_keywords', safeLang);
+  const mergedKeywords = Array.from(
+    new Set([
+      ...String(rawKeywords || '')
+        .split(',')
+        .map((k) => k.trim())
+        .filter(Boolean),
+      ...resolvedLanguages.map((l) => pickField(l, 'name', safeLang)).filter(Boolean),
+      ...(safeLang === 'fa'
+        ? ['رزومه برنامه‌نویس', 'مینی‌گیم پیکسلی', 'باگ نینجا']
+        : ['Developer Portfolio', 'Pixel Art Arcade', 'Bug Ninja'])
+    ])
+  ).join(', ');
   const activeTheme = SITE_CONFIG.themes.includes(profile.active_theme)
     ? profile.active_theme
     : SITE_CONFIG.defaultTheme;
+  const activePalette = THEME_PALETTES[activeTheme] || THEME_PALETTES.cyber;
 
   const selectedProject = projectSlug ? projects.find((p) => p.slug === projectSlug) : null;
   const isProjectNotFound = Boolean(projectSlug && !selectedProject);
@@ -255,11 +372,21 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
       ? `${t.notFoundTitle} | ${ownerName}`
       : `${ownerName} — ${headline}`;
 
-  const pageDesc = selectedProject ? pickField(selectedProject, 'summary', safeLang) : bio;
+  const pageDesc = selectedProject
+    ? pickField(selectedProject, 'summary', safeLang)
+    : isProjectNotFound
+      ? t.notFoundBody
+      : bio || headline;
 
   const sameAs = links
     .map((l) => sanitizeUrl(l.url, false))
     .filter((u) => u && !u.startsWith('mailto:'));
+
+  const knowsLanguage = resolvedLanguages.map((l) => ({
+    '@type': 'Language',
+    name: pickField(l, 'name', safeLang),
+    alternateName: String(l.code || '').trim().toLowerCase() || undefined
+  }));
 
   const jsonLd = selectedProject
     ? {
@@ -286,6 +413,7 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
             description: bio,
             jobTitle: headline,
             url: canonicalUrl,
+            knowsLanguage,
             sameAs
           },
           {
@@ -300,6 +428,21 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
             name: `${ownerName} Portfolio`,
             url: origin,
             inLanguage: ['fa', 'en']
+          },
+          {
+            '@type': 'VideoGame',
+            name: safeLang === 'fa' ? SITE_CONFIG.gameTitle.fa : SITE_CONFIG.gameTitle.en,
+            alternateName: safeLang === 'fa' ? 'Bug Ninja' : 'باگ نینجا',
+            description:
+              safeLang === 'fa'
+                ? 'مینی‌گیم آرکید پیکسلی باگ نینجا: باگ‌ها و خطاهای نرم‌افزاری را شکار کنید و از کدهای سالم محافظت نمایید.'
+                : 'Bug Ninja retro pixel-art arcade mini-game: slash escaped software bugs while protecting healthy production code.',
+            applicationCategory: 'GameApplication',
+            operatingSystem: 'Web Browser',
+            genre: 'Arcade',
+            inLanguage: ['fa', 'en'],
+            url: `${origin}/${safeLang}/#game`,
+            author: { '@type': 'Person', name: ownerName }
           }
         ]
       };
@@ -308,17 +451,19 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
   const educations = resume.filter((r) => r.section_type === 'education');
   const skills = resume.filter((r) => r.section_type === 'skill');
 
-  const initialLeaderboardHtml = topScores
-    .slice(0, 10)
-    .map(
-      (s, idx) => `
-      <li>
-        <span class="lb-rank">${String(idx + 1).padStart(2, '0')}</span>
-        <span class="lb-name">${escapeHtml(s.player_name)}</span>
-        <strong class="lb-score">${Number(s.score || 0)}</strong>
-      </li>`
-    )
-    .join('');
+  const topList = topScores.slice(0, 10);
+  const afterList = Array.isArray(afterTopScores) ? afterTopScores : [];
+  const resolvedTotal =
+    Number.isFinite(Number(totalScores)) && Number(totalScores) > 0
+      ? Number(totalScores)
+      : topList.length + afterList.length;
+  const hasMoreAfterTop = resolvedTotal > 10 + afterList.length;
+  const afterCountLabel = afterList.length
+    ? ` (${hasMoreAfterTop ? `${afterList.length}+` : afterList.length})`
+    : '';
+
+  const initialLeaderboardHtml = renderLeaderboardItems(topList, 1, true);
+  const afterLeaderboardHtml = renderLeaderboardItems(afterList, 11, false);
 
   const topBarHtml = projectSlug
     ? `
@@ -340,7 +485,7 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
       <section id="view-home" class="view active" aria-labelledby="home-name">
         <div class="pixel-stars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="home-hero">
-          <div class="home-emblem">${renderCodeEmblemSvg()}</div>
+          <div class="home-emblem">${renderCodeEmblemSvg(activePalette)}</div>
           <h1 id="home-name" class="home-title">${escapeHtml(ownerName)}</h1>
           <p class="home-subtitle">${escapeHtml(t.homeSubtitle)}<span class="pixel-cursor" aria-hidden="true">_</span></p>
         </div>
@@ -351,6 +496,10 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
           <button type="button" class="pixel-menu-btn" data-view="connect"><span>${escapeHtml(t.menuConnect)}</span><span class="menu-arrow" aria-hidden="true">&gt;</span></button>
           <a class="pixel-menu-btn is-external" href="${escapeHtml(SITE_CONFIG.repoUrl)}" target="_blank" rel="noopener noreferrer"><span>${escapeHtml(t.menuRepo)}</span><span class="menu-arrow" aria-hidden="true">&gt;</span></a>
         </nav>
+        <div class="home-bug-stage" id="home-bug-stage">
+          <canvas id="home-bug-canvas" class="home-bug-canvas" width="420" height="140" aria-label="${escapeHtml(t.bugTeaserAria)}"></canvas>
+          <button type="button" class="bug-teaser-hint" data-view="game" aria-label="${escapeHtml(t.bugTeaserAria)}">${escapeHtml(t.bugTeaserCta)}</button>
+        </div>
         <footer class="home-footer">
           <span>v1.0</span>
         </footer>
@@ -380,6 +529,13 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
         <div class="pixel-card about-section-card">
           <h3 class="card-heading">${escapeHtml(t.skillTitle)}</h3>
           <div class="skill-chips">${renderSkillChips(skills, safeLang)}</div>
+        </div>
+
+        <div class="pixel-card about-section-card about-languages-card">
+          <h3 class="card-heading">${escapeHtml(t.langTitle)}</h3>
+          <ul class="lang-grid">
+            ${renderLanguageItems(resolvedLanguages, safeLang)}
+          </ul>
         </div>
 
         <div class="pixel-card about-section-card">
@@ -457,6 +613,23 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
         <div id="game-play-pane" class="game-pane">
           <div class="game-hud" aria-live="polite">
             <div class="hud-score" id="hud-score">${escapeHtml(t.scoreLabel)}: 0</div>
+            <div class="hud-controls">
+              <button type="button" id="btn-mute-sfx" class="hud-icon-btn" aria-pressed="false" aria-label="${escapeHtml(t.muteLabel)}" title="${escapeHtml(t.muteLabel)}">
+                <svg width="14" height="14" viewBox="0 0 14 14" shape-rendering="crispEdges" aria-hidden="true">
+                  <rect x="1" y="5" width="3" height="4" fill="currentColor"/>
+                  <rect x="4" y="3" width="2" height="8" fill="currentColor"/>
+                  <rect x="6" y="2" width="2" height="10" fill="currentColor"/>
+                  <rect x="9" y="5" width="2" height="4" fill="currentColor"/>
+                  <rect x="12" y="3" width="2" height="8" fill="currentColor"/>
+                </svg>
+              </button>
+              <button type="button" id="btn-pause-game" class="hud-icon-btn" aria-pressed="false" aria-label="${escapeHtml(t.pauseLabel)}" title="${escapeHtml(t.pauseLabel)}" disabled>
+                <svg width="14" height="14" viewBox="0 0 14 14" shape-rendering="crispEdges" aria-hidden="true">
+                  <rect x="3" y="2" width="3" height="10" fill="currentColor"/>
+                  <rect x="8" y="2" width="3" height="10" fill="currentColor"/>
+                </svg>
+              </button>
+            </div>
             <div class="hud-lives" id="hud-lives" aria-label="${escapeHtml(t.livesLabel)}">♥♥♥</div>
           </div>
 
@@ -511,6 +684,7 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
               <div class="gameover-actions">
                 <button type="submit" class="pixel-btn btn-mint" id="btn-submit-score">${escapeHtml(t.submitScoreBtn)}</button>
                 <button type="button" class="pixel-btn btn-secondary" id="btn-play-again">${escapeHtml(t.playAgainBtn)}</button>
+                <button type="button" class="pixel-btn btn-mini hidden" id="btn-share-score">${escapeHtml(t.shareScoreBtn)}</button>
               </div>
             </form>
           </div>
@@ -519,9 +693,21 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
             <div class="lb-head">
               <h3>${escapeHtml(t.leaderboardTitle)}</h3>
             </div>
+            <div id="player-rank-banner" class="player-rank-banner hidden" role="status"></div>
             <ol class="leaderboard-list" id="leaderboard-list">
               ${initialLeaderboardHtml || '<li class="lb-empty">---</li>'}
             </ol>
+            <div id="leaderboard-after-section" class="lb-after-section">
+              <button type="button" id="btn-toggle-after-top" class="pixel-btn btn-mini lb-after-toggle" aria-expanded="false" aria-controls="leaderboard-after-wrap">
+                <span>${escapeHtml(t.afterTopBtn)}</span><span id="after-top-count">${afterCountLabel}</span>
+              </button>
+              <div id="leaderboard-after-wrap" class="lb-after-wrap hidden">
+                <ol class="leaderboard-list leaderboard-after-list" id="leaderboard-after-list" start="11">
+                  ${afterLeaderboardHtml || `<li class="lb-empty">${escapeHtml(t.noAfterTopYet)}</li>`}
+                </ol>
+                <button type="button" id="btn-load-more-scores" class="pixel-btn btn-mini lb-load-more${hasMoreAfterTop ? '' : ' hidden'}">${escapeHtml(t.loadMoreBtn)}</button>
+              </div>
+            </div>
           </aside>
         </div>
       </section>
@@ -534,23 +720,27 @@ export function renderPortfolioHtml({ origin, lang, data, topScores = [], projec
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>${escapeHtml(pageTitle)}</title>
   <meta name="description" content="${escapeHtml(pageDesc)}" />
-  <meta name="keywords" content="${escapeHtml(keywords)}" />
-  <meta name="theme-color" content="#0D111A" />
+  <meta name="keywords" content="${escapeHtml(mergedKeywords)}" />
+  <meta name="robots" content="${isProjectNotFound ? 'noindex, follow' : 'index, follow'}" />
+  <meta name="theme-color" content="${escapeHtml(activePalette.bg)}" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
   <link rel="alternate" hreflang="fa" href="${escapeHtml(faAltUrl)}" />
   <link rel="alternate" hreflang="en" href="${escapeHtml(enAltUrl)}" />
   <link rel="alternate" hreflang="x-default" href="${escapeHtml(faAltUrl)}" />
+  <meta property="og:site_name" content="${escapeHtml(ownerName)}" />
   <meta property="og:type" content="${selectedProject ? 'article' : 'profile'}" />
   <meta property="og:title" content="${escapeHtml(pageTitle)}" />
   <meta property="og:description" content="${escapeHtml(pageDesc)}" />
   <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
   <meta property="og:image" content="${escapeHtml(ogImageUrl)}" />
+  <meta property="og:image:alt" content="${escapeHtml(pageTitle)}" />
   <meta property="og:locale" content="${safeLang === 'fa' ? 'fa_IR' : 'en_US'}" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${escapeHtml(pageTitle)}" />
   <meta name="twitter:description" content="${escapeHtml(pageDesc)}" />
   <meta name="twitter:image" content="${escapeHtml(ogImageUrl)}" />
+  <meta name="twitter:image:alt" content="${escapeHtml(pageTitle)}" />
   <link rel="preload" href="/fonts/unixel.woff2" as="font" type="font/woff2" crossorigin />${
     safeLang === 'en' ? '\n  <link rel="preload" href="/fonts/silkscreen.woff2" as="font" type="font/woff2" crossorigin />' : ''
   }

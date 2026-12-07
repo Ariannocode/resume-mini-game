@@ -1,3 +1,4 @@
+import { THEME_PALETTES } from '../../site.config.js';
 import { escapeHtml } from '../config/security.js';
 
 function renderPadlockSvg() {
@@ -24,7 +25,7 @@ export function renderAdminHtml({ authenticated, username = '' }) {
     :root {
       --bg: #0D111A; --surface: #171C28; --inset: #0D111A;
       --border: #2A3244; --mint: #68F2A5; --cyan: #76E4F7;
-      --ink: #F3F6FA; --dim: #8D9DB6; --red: #F05252; --amber: #FCD34D;
+      --ink: #F3F6FA; --dim: #8D9DB6; --muted: #8D9DB6; --red: #F05252; --amber: #FCD34D;
     }
     * { box-sizing: border-box; border-radius: 0; }
     body {
@@ -65,6 +66,8 @@ export function renderAdminHtml({ authenticated, username = '' }) {
     .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .grid-2 > * { min-width: 0; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .grid-3 > * { min-width: 0; }
     .btn {
       display: inline-block;
       text-decoration: none;
@@ -86,6 +89,7 @@ export function renderAdminHtml({ authenticated, username = '' }) {
     .btn-save:hover { background: #85f7b8; color: #0D111A; border-color: #85f7b8; }
     .btn-danger { border-color: var(--red); color: var(--red); }
     .btn-danger:hover { background: var(--red); color: #0D111A; border-color: var(--red); }
+    .btn-mini { padding: 6px 10px; font-size: 0.78rem; }
     .btn-tab.active { background: var(--mint); color: #0D111A; border-color: var(--mint); }
     input, textarea, select {
       width: 100%;
@@ -108,10 +112,30 @@ export function renderAdminHtml({ authenticated, username = '' }) {
     th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
     th { color: var(--cyan); text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.06em; white-space: nowrap; }
     .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .overview-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
     .stat-card { background: var(--inset); border: 2px solid var(--border); padding: 12px; }
     .stat-card span { font-size: 0.75rem; color: var(--dim); text-transform: uppercase; }
     .stat-card strong { display: block; font-size: 1.4rem; color: var(--mint); margin-top: 4px; }
-    @media (max-width: 720px) { .grid-2 { grid-template-columns: 1fr; } }
+    .seo-links-box { margin-top: 18px; padding-top: 14px; border-top: 2px solid var(--border); }
+    .seo-links-title { font-size: 0.75rem; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px; }
+    .prof-wrap { display: flex; align-items: center; gap: 8px; min-width: 120px; }
+    .prof-bar { flex: 1; height: 10px; background: var(--inset); border: 1px solid var(--border); }
+    .prof-fill { display: block; height: 100%; background: repeating-linear-gradient(to right, var(--mint) 0 6px, var(--inset) 6px 8px); }
+    .prof-pct { font-size: 0.75rem; color: var(--mint); min-width: 34px; text-align: right; }
+    .rank-badge { font-weight: 700; color: var(--dim); }
+    .rank-top-1 { color: var(--mint); }
+    .rank-top-2 { color: var(--cyan); }
+    .rank-top-3 { color: var(--amber); }
+    .theme-swatch-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+    .theme-swatch { width: 18px; height: 18px; border: 2px solid var(--border); display: inline-block; }
+    .theme-swatch-label { font-size: 0.72rem; color: var(--dim); letter-spacing: 0.06em; margin-left: 4px; }
+    @media (max-width: 720px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .overview-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 600px) {
+      input, textarea, select { font-size: 16px; }
+    }
     @media (max-width: 480px) {
       .box { padding: 14px; }
       .btn { padding: 8px 10px; font-size: 0.8rem; }
@@ -168,6 +192,7 @@ export function renderAdminHtml({ authenticated, username = '' }) {
     <div class="box row" id="tab-bar">
       <button class="btn btn-tab active" data-tab="profile">PROFILE &amp; SEO</button>
       <button class="btn btn-tab" data-tab="resume">RESUME</button>
+      <button class="btn btn-tab" data-tab="languages">LANGUAGES</button>
       <button class="btn btn-tab" data-tab="projects">PROJECTS</button>
       <button class="btn btn-tab" data-tab="links">LINKS</button>
       <button class="btn btn-tab" data-tab="scores">LEADERBOARD</button>
@@ -176,6 +201,7 @@ export function renderAdminHtml({ authenticated, username = '' }) {
     </div>
 
     <section id="tab-profile" class="box tab-pane">
+      <div class="overview-grid" id="overview-cards"></div>
       <h3>Site Profile &amp; SEO Metadata</h3>
       <form id="profile-form" class="grid-2">
         <div class="field" style="grid-column:1 / -1;">
@@ -204,16 +230,28 @@ export function renderAdminHtml({ authenticated, username = '' }) {
         <div class="field"><label>SEO Keywords (EN)</label><input name="seo_keywords_en" /></div>
         <div class="field">
           <label>Default Visual Theme</label>
-          <select name="active_theme">
-            <option value="cyber">Pixel Dark (Default)</option>
-            <option value="retro-gb">Retro GameBoy</option>
-            <option value="paper-crt">Paper CRT</option>
+          <select name="active_theme" id="active-theme-select">
+            ${Object.values(THEME_PALETTES)
+              .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.label)}</option>`)
+              .join('')}
           </select>
+          <div id="theme-swatch-bar" class="theme-swatch-bar" aria-hidden="true"></div>
         </div>
         <div class="field" style="display:flex;align-items:flex-end;">
           <button class="btn btn-save" type="submit">SAVE PROFILE &amp; PURGE CACHE</button>
         </div>
       </form>
+      <div class="seo-links-box">
+        <div class="seo-links-title">SEO &amp; Discovery Endpoints (Read-Only)</div>
+        <div class="row" style="justify-content:flex-start;gap:8px;">
+          <a class="btn btn-mini" href="/fa/" target="_blank" rel="noopener noreferrer">/fa/</a>
+          <a class="btn btn-mini" href="/en/" target="_blank" rel="noopener noreferrer">/en/</a>
+          <a class="btn btn-mini" href="/sitemap.xml" target="_blank" rel="noopener noreferrer">/sitemap.xml</a>
+          <a class="btn btn-mini" href="/llms.txt" target="_blank" rel="noopener noreferrer">/llms.txt</a>
+          <a class="btn btn-mini" href="/og-card.svg" target="_blank" rel="noopener noreferrer">/og-card.svg</a>
+          <a class="btn btn-mini" href="/robots.txt" target="_blank" rel="noopener noreferrer">/robots.txt</a>
+        </div>
+      </div>
     </section>
 
     <section id="tab-resume" class="box tab-pane hidden">
@@ -238,6 +276,30 @@ export function renderAdminHtml({ authenticated, username = '' }) {
         </div>
       </form>
       <div class="table-scroll"><table><thead><tr><th>Type</th><th>Title (EN / FA)</th><th>Period</th><th>Actions</th></tr></thead><tbody id="resume-tbody"></tbody></table></div>
+    </section>
+
+    <section id="tab-languages" class="box tab-pane hidden">
+      <h3>Manage Spoken Languages (About Me)</h3>
+      <form id="language-form" class="grid-3" style="margin-bottom:16px;">
+        <input type="hidden" name="id" />
+        <div class="field"><label>Code (2-10 chars)</label><input name="code" minlength="2" maxlength="10" placeholder="fa / en / de" required /></div>
+        <div class="field"><label>Proficiency (0-100)</label><input name="proficiency" type="number" min="0" max="100" value="100" required /></div>
+        <div class="field"><label>Sort Order</label><input name="sort_order" type="number" value="0" /></div>
+        <div class="field"><label>Name (FA)</label><input name="name_fa" placeholder="فارسی" required /></div>
+        <div class="field"><label>Name (EN)</label><input name="name_en" placeholder="Persian (Farsi)" required /></div>
+        <div class="field"><label>Level (FA)</label><input name="level_fa" placeholder="زبان مادری" required /></div>
+        <div class="field"><label>Level (EN)</label><input name="level_en" placeholder="Native" required /></div>
+        <div class="field row" style="grid-column: 1 / -1; justify-content: flex-start;">
+          <button class="btn btn-save" type="submit">SAVE LANGUAGE</button>
+          <button class="btn" type="button" id="language-reset">RESET</button>
+        </div>
+      </form>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Code</th><th>Name (EN / FA)</th><th>Level (EN / FA)</th><th>Proficiency</th><th>Order</th><th>Actions</th></tr></thead>
+          <tbody id="languages-tbody"></tbody>
+        </table>
+      </div>
     </section>
 
     <section id="tab-projects" class="box tab-pane hidden">
@@ -301,7 +363,7 @@ export function renderAdminHtml({ authenticated, username = '' }) {
         <div class="row" style="align-items: center;">
           <input id="scores-search" type="text" placeholder="Search player..." style="max-width: 220px;" />
           <button class="btn" type="button" id="scores-search-btn">SEARCH</button>
-          <span id="scores-count" style="font-size: 12px; color: var(--muted);"></span>
+          <span id="scores-count" style="font-size: 0.8rem; color: var(--cyan);"></span>
         </div>
         <div class="row">
           <button class="btn" type="button" id="scores-prev">PREV</button>
@@ -324,75 +386,135 @@ export function renderAdminHtml({ authenticated, username = '' }) {
 
   <script>
     const authenticated = ${authenticated ? 'true' : 'false'};
+    const esc = (s) =>
+      String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     const api = async (url, opts = {}) => {
       const res = await fetch(url, {
         headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
         ...opts
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Request failed');
+      if (!res.ok) {
+        const err = new Error(data.error || 'Request failed');
+        err.status = res.status;
+        throw err;
+      }
       return data;
     };
 
     if (!authenticated) {
       let challengeToken = '';
       let challengeKey = '';
+      let isSubmitting = false;
       const msg = document.getElementById('auth-msg');
       const loginForm = document.getElementById('login-form');
       const userEl = document.getElementById('login-user');
       const passEl = document.getElementById('login-pass');
       const totpEl = document.getElementById('totp-code');
+      const submitBtn = loginForm?.querySelector('button[type="submit"]');
+      const origBtnText = submitBtn ? submitBtn.textContent : 'AUTHENTICATE';
 
       const resetChallenge = () => {
         challengeToken = '';
         challengeKey = '';
       };
-      userEl.addEventListener('input', resetChallenge);
-      passEl.addEventListener('input', resetChallenge);
+      const onCredentialInput = () => {
+        resetChallenge();
+        if (msg) msg.textContent = '';
+      };
+      userEl?.addEventListener('input', onCredentialInput);
+      passEl?.addEventListener('input', onCredentialInput);
 
-      loginForm.addEventListener('submit', async (e) => {
+      loginForm?.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const username = userEl.value.trim();
-        const password = passEl.value;
-        const code = totpEl.value.replace(/\\s+/g, '');
-        const credKey = username + ':' + password;
+        if (isSubmitting) return;
 
-        msg.textContent = 'Authenticating...';
+        const username = (userEl?.value || '').trim();
+        if (userEl && userEl.value !== username) userEl.value = username;
+        const password = passEl?.value || '';
+        const code = (totpEl?.value || '').replace(/\\s+/g, '');
+
+        if (!username || !password) {
+          if (msg) msg.textContent = 'Username and password are required.';
+          return;
+        }
+
+        const credKey = username + ':' + password;
+        isSubmitting = true;
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'AUTHENTICATING...';
+        }
+        if (msg) msg.textContent = 'Authenticating...';
+
+        let stage = 'login';
         try {
           if (!challengeToken || challengeKey !== credKey) {
+            resetChallenge();
             const d = await api('/api/admin/login', {
               method: 'POST',
               body: JSON.stringify({ username, password })
             });
-            challengeToken = d.challengeToken;
+            challengeToken = d.challengeToken || '';
             challengeKey = credKey;
           }
 
           if (!code) {
-            msg.textContent = 'Password verified. Enter your 6-digit TOTP code.';
-            totpEl.focus();
+            if (msg) msg.textContent = 'Password verified. Enter your 6-digit TOTP code.';
+            totpEl?.focus?.();
             return;
           }
 
+          stage = 'totp';
           await api('/api/admin/verify-totp', {
             method: 'POST',
             body: JSON.stringify({ challengeToken, code })
           });
+          if (msg) msg.textContent = 'Authenticated.';
           window.location.reload();
         } catch (err) {
-          msg.textContent = err.message;
+          if (stage === 'totp' && err?.status === 401) {
+            resetChallenge();
+          }
+          if (msg) msg.textContent = err?.message || 'Authentication failed';
+        } finally {
+          isSubmitting = false;
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = origBtnText;
+          }
         }
       });
     } else {
       const globalMsg = document.getElementById('global-msg');
-      const notify = (t) => { globalMsg.textContent = t; setTimeout(() => { if (globalMsg.textContent === t) globalMsg.textContent = ''; }, 3000); };
+      const notify = (t) => {
+        if (!globalMsg) return;
+        globalMsg.textContent = t;
+        setTimeout(() => {
+          if (globalMsg.textContent === t) globalMsg.textContent = '';
+        }, 3000);
+      };
+      const resetFormWithId = (form) => {
+        if (!form) return;
+        form.reset();
+        if (form.elements?.id) form.elements.id.value = '';
+      };
 
-      document.getElementById('btn-logout').addEventListener('click', async () => {
-        await api('/api/admin/logout', { method: 'POST' });
-        window.location.reload();
+      document.getElementById('btn-logout')?.addEventListener('click', async () => {
+        try {
+          await api('/api/admin/logout', { method: 'POST' });
+          window.location.reload();
+        } catch (err) {
+          notify(err?.message || 'Error');
+        }
       });
 
-      document.getElementById('tab-bar').addEventListener('click', (e) => {
+      document.getElementById('tab-bar')?.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-tab]');
         if (!btn) return;
         document.querySelectorAll('.btn-tab').forEach((b) => b.classList.toggle('active', b === btn));
@@ -406,6 +528,7 @@ export function renderAdminHtml({ authenticated, username = '' }) {
       const setAvatarStatus = (txt) => { if (avatarStatus) avatarStatus.textContent = txt; };
 
       const syncAvatarPreview = () => {
+        if (!avatarPreview) return;
         const val = (avatarInput?.value || '').trim();
         if (val && (val.startsWith('data:image/') || val.startsWith('https://'))) {
           avatarPreview.src = val;
@@ -434,7 +557,7 @@ export function renderAdminHtml({ authenticated, username = '' }) {
           setAvatarStatus('Photo cleared & saved (pixel avatar restored).');
           notify('Photo cleared & KV cache purged.');
         } catch (err) {
-          setAvatarStatus('Error: ' + err.message);
+          setAvatarStatus('Error: ' + (err?.message || 'Error'));
         }
       });
 
@@ -503,51 +626,108 @@ export function renderAdminHtml({ authenticated, username = '' }) {
         const res = await api('/api/admin/scores?' + params.toString());
         state.scores = res.scores || [];
         scoresPage.offset = res.offset || 0;
-        scoresPage.total = res.total || state.scores.length;
+        scoresPage.total = res.total ?? state.scores.length;
         renderScores();
       };
+
+      const THEME_PALETTES_CLIENT = ${JSON.stringify(THEME_PALETTES)};
+      const themeSelectEl = document.getElementById('active-theme-select');
+      const themeSwatchBar = document.getElementById('theme-swatch-bar');
+      const syncThemeSwatches = () => {
+        if (!themeSwatchBar) return;
+        const key = themeSelectEl?.value || 'cyber';
+        const pal = THEME_PALETTES_CLIENT[key] || THEME_PALETTES_CLIENT.cyber;
+        themeSwatchBar.innerHTML =
+          [pal.bg, pal.surface, pal.primary, pal.secondary, pal.danger]
+            .map((c) => '<span class="theme-swatch" style="background:' + esc(c) + '"></span>')
+            .join('') +
+          '<span class="theme-swatch-label">' + esc(pal.label) + '</span>';
+      };
+      themeSelectEl?.addEventListener('change', syncThemeSwatches);
+      syncThemeSwatches();
 
       const loadAll = async () => {
         state = await api('/api/admin/bootstrap');
         scoresPage.offset = 0;
         scoresPage.total = state.scoresTotal ?? (state.scores || []).length;
         const pf = document.getElementById('profile-form');
-        if (state.profile) {
+        if (pf && state.profile) {
           for (const [k, v] of Object.entries(state.profile)) {
-            if (pf.elements[k]) pf.elements[k].value = v ?? '';
+            if (pf.elements?.[k]) pf.elements[k].value = v ?? '';
+          }
+          if (pf.elements?.active_theme && !THEME_PALETTES_CLIENT[pf.elements.active_theme.value]) {
+            pf.elements.active_theme.value = 'cyber';
           }
           syncAvatarPreview();
+          syncThemeSwatches();
         }
+        renderOverview();
         renderResume();
+        renderLanguages();
         renderProjects();
         renderLinks();
         renderScores();
         renderStats();
       };
 
-      const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+      function renderOverview() {
+        const el = document.getElementById('overview-cards');
+        if (!el) return;
+        const langCount = (state.languages || []).length;
+        const projCount = (state.projects || []).length;
+        const resumeCount = (state.resume || []).length;
+        const playerCount = state.scoresTotal ?? (state.scores || []).length;
+        el.innerHTML =
+          \`<div class="stat-card"><span>Languages</span><strong>\${langCount}</strong></div>\` +
+          \`<div class="stat-card"><span>Projects</span><strong>\${projCount}</strong></div>\` +
+          \`<div class="stat-card"><span>Resume Entries</span><strong>\${resumeCount}</strong></div>\` +
+          \`<div class="stat-card"><span>Recorded Players</span><strong>\${playerCount}</strong></div>\`;
+      }
 
       function renderResume() {
         const tb = document.getElementById('resume-tbody');
-        tb.innerHTML = state.resume.map((r) => \`<tr><td>\${esc(r.section_type)}</td><td>\${esc(r.title_en)} / \${esc(r.title_fa)}</td><td>\${esc(r.period_label)}</td><td><button class="btn" onclick="editResume(\${r.id})">Edit</button> <button class="btn btn-danger" onclick="delItem('resume',\${r.id})">Del</button></td></tr>\`).join('');
+        if (!tb) return;
+        tb.innerHTML = (state.resume || []).map((r) => \`<tr><td>\${esc(r.section_type)}</td><td>\${esc(r.title_en)} / \${esc(r.title_fa)}</td><td>\${esc(r.period_label)}</td><td><button class="btn" onclick="editResume(\${r.id})">Edit</button> <button class="btn btn-danger" onclick="delItem('resume',\${r.id})">Del</button></td></tr>\`).join('');
+      }
+      function renderLanguages() {
+        const tb = document.getElementById('languages-tbody');
+        if (!tb) return;
+        const list = state.languages || [];
+        if (!list.length) {
+          tb.innerHTML = '<tr><td colspan="6" style="color:var(--dim);">No languages configured yet.</td></tr>';
+          return;
+        }
+        tb.innerHTML = list.map((l) => {
+          const pct = Math.max(0, Math.min(100, Number(l.proficiency ?? 100)));
+          return \`<tr><td><strong style="color:var(--cyan)">\${esc(String(l.code || '').toUpperCase())}</strong></td><td>\${esc(l.name_en)} / \${esc(l.name_fa)}</td><td>\${esc(l.level_en)} / \${esc(l.level_fa)}</td><td><div class="prof-wrap"><div class="prof-bar"><span class="prof-fill" style="width:\${pct}%"></span></div><span class="prof-pct">\${pct}%</span></div></td><td>\${Number(l.sort_order ?? 0)}</td><td><button class="btn" onclick="editLanguage(\${l.id})">Edit</button> <button class="btn btn-danger" onclick="delItem('languages',\${l.id})">Del</button></td></tr>\`;
+        }).join('');
       }
       function renderProjects() {
         const tb = document.getElementById('project-tbody');
-        tb.innerHTML = state.projects.map((p) => \`<tr><td>\${esc(p.slug)}</td><td>\${esc(p.title_en)}</td><td>\${p.is_featured ? '★' : '-'}</td><td><button class="btn" onclick="editProject(\${p.id})">Edit</button> <button class="btn btn-danger" onclick="delItem('projects',\${p.id})">Del</button></td></tr>\`).join('');
+        if (!tb) return;
+        tb.innerHTML = (state.projects || []).map((p) => \`<tr><td>\${esc(p.slug)}</td><td>\${esc(p.title_en)}</td><td>\${p.is_featured ? '★' : '-'}</td><td><button class="btn" onclick="editProject(\${p.id})">Edit</button> <button class="btn btn-danger" onclick="delItem('projects',\${p.id})">Del</button></td></tr>\`).join('');
       }
       function renderLinks() {
         const tb = document.getElementById('link-tbody');
-        tb.innerHTML = state.links.map((l) => \`<tr><td>\${esc(l.platform)}</td><td>\${esc(l.label_en)}</td><td>\${esc(l.url)}</td><td><button class="btn" onclick="editLink(\${l.id})">Edit</button> <button class="btn btn-danger" onclick="delItem('links',\${l.id})">Del</button></td></tr>\`).join('');
+        if (!tb) return;
+        tb.innerHTML = (state.links || []).map((l) => \`<tr><td>\${esc(l.platform)}</td><td>\${esc(l.label_en)}</td><td>\${esc(l.url)}</td><td><button class="btn" onclick="editLink(\${l.id})">Edit</button> <button class="btn btn-danger" onclick="delItem('links',\${l.id})">Del</button></td></tr>\`).join('');
       }
       function renderScores() {
         const tb = document.getElementById('scores-tbody');
+        if (!tb) return;
         const list = state.scores || [];
-        tb.innerHTML = list.map((s, i) => \`<tr><td>#\${scoresPage.offset + i + 1}</td><td>\${esc(s.player_name)}</td><td>\${s.score}</td><td>\${s.wave_reached ?? 1}</td><td>\${s.threats_blocked ?? 0}</td><td>\${s.max_combo ?? 0}</td><td>\${esc(s.client_lang)}</td><td>\${s.device_hash ? esc(String(s.device_hash).slice(0, 8)) : 'manual'}</td><td><button class="btn" onclick="editScore(\${s.id})">Edit</button> <button class="btn btn-danger" onclick="delItem('scores',\${s.id})">Remove</button></td></tr>\`).join('');
+        tb.innerHTML = list.map((s, i) => {
+          const rankNum = scoresPage.offset + i + 1;
+          const rankLabel = '#' + String(rankNum).padStart(2, '0');
+          const rankCls = rankNum <= 3 ? \`rank-badge rank-top-\${rankNum}\` : 'rank-badge';
+          return \`<tr><td><span class="\${rankCls}">\${rankLabel}</span></td><td>\${esc(s.player_name)}</td><td>\${s.score}</td><td>\${s.wave_reached ?? 1}</td><td>\${s.threats_blocked ?? 0}</td><td>\${s.max_combo ?? 0}</td><td>\${esc(s.client_lang)}</td><td>\${s.device_hash ? esc(String(s.device_hash).slice(0, 8)) : 'manual'}</td><td><button class="btn" onclick="editScore(\${s.id})">Edit</button> <button class="btn btn-danger" onclick="delItem('scores',\${s.id})">Remove</button></td></tr>\`;
+        }).join('');
         const countEl = document.getElementById('scores-count');
         if (countEl) {
           const start = list.length ? scoresPage.offset + 1 : 0;
           const end = scoresPage.offset + list.length;
-          countEl.textContent = \`Showing \${start}-\${end} of \${scoresPage.total}\`;
+          const range = list.length ? \`#\${String(start).padStart(2, '0')}-#\${String(end).padStart(2, '0')}\` : '0';
+          countEl.textContent = \`Total Recorded Players: \${scoresPage.total} (Showing \${range})\`;
         }
         const prevBtn = document.getElementById('scores-prev');
         const nextBtn = document.getElementById('scores-next');
@@ -555,123 +735,227 @@ export function renderAdminHtml({ authenticated, username = '' }) {
         if (nextBtn) nextBtn.disabled = scoresPage.offset + list.length >= scoresPage.total;
       }
       function renderStats() {
-        const sum = state.stats.summary || {};
-        document.getElementById('stats-cards').innerHTML =
-          \`<div class="stat-card"><span>Total Visits</span><strong>\${sum.total_visits || 0}</strong></div>\` +
-          \`<div class="stat-card"><span>Unique Daily</span><strong>\${sum.unique_daily_visitors || 0}</strong></div>\` +
-          \`<div class="stat-card"><span>FA / EN</span><strong>\${sum.fa_visits || 0} / \${sum.en_visits || 0}</strong></div>\`;
-        document.getElementById('paths-tbody').innerHTML = (state.stats.topPaths || []).map((p) => \`<tr><td>\${esc(p.path)}</td><td>\${p.hits}</td></tr>\`).join('');
-        document.getElementById('audit-tbody').innerHTML = (state.auditLogs || []).map((a) => \`<tr><td>\${esc(a.created_at)}</td><td>\${esc(a.action)}</td><td>\${esc(a.status)}</td><td>\${esc(a.ip_address)}</td></tr>\`).join('');
+        const stats = state.stats || {};
+        const sum = stats.summary || {};
+        const langCount = (state.languages || []).length;
+        const playerCount = state.scoresTotal ?? (state.scores || []).length;
+        const statsCards = document.getElementById('stats-cards');
+        if (statsCards) {
+          statsCards.innerHTML =
+            \`<div class="stat-card"><span>Total Visits</span><strong>\${sum.total_visits || 0}</strong></div>\` +
+            \`<div class="stat-card"><span>Unique Daily</span><strong>\${sum.unique_daily_visitors || 0}</strong></div>\` +
+            \`<div class="stat-card"><span>FA / EN</span><strong>\${sum.fa_visits || 0} / \${sum.en_visits || 0}</strong></div>\` +
+            \`<div class="stat-card"><span>Languages</span><strong>\${langCount}</strong></div>\` +
+            \`<div class="stat-card"><span>Recorded Players</span><strong>\${playerCount}</strong></div>\`;
+        }
+        const pathsTb = document.getElementById('paths-tbody');
+        if (pathsTb) {
+          pathsTb.innerHTML = (stats.topPaths || []).map((p) => \`<tr><td>\${esc(p.path)}</td><td>\${p.hits}</td></tr>\`).join('');
+        }
+        const auditTb = document.getElementById('audit-tbody');
+        if (auditTb) {
+          auditTb.innerHTML = (state.auditLogs || []).map((a) => \`<tr><td>\${esc(a.created_at)}</td><td>\${esc(a.action)}</td><td>\${esc(a.status)}</td><td>\${esc(a.ip_address)}</td></tr>\`).join('');
+        }
       }
 
       window.delItem = async (type, id) => {
-        await api(\`/api/admin/\${type}/\${id}\`, { method: 'DELETE' });
-        notify('Deleted.');
-        loadAll();
+        try {
+          await api(\`/api/admin/\${type}/\${id}\`, { method: 'DELETE' });
+          notify('Deleted.');
+          if (type === 'scores') {
+            await loadScores(scoresPage.offset);
+            renderOverview();
+          } else {
+            await loadAll();
+          }
+        } catch (err) {
+          notify(err?.message || 'Error');
+        }
       };
       window.editResume = (id) => {
-        const r = state.resume.find((x) => x.id === id);
+        const item = (state.resume || []).find((x) => x.id === id);
+        if (!item) return;
         const f = document.getElementById('resume-form');
-        for (const [k, v] of Object.entries(r)) if (f.elements[k]) f.elements[k].value = v ?? '';
+        if (!f) return;
+        for (const [k, v] of Object.entries(item)) if (f.elements?.[k]) f.elements[k].value = v ?? '';
+      };
+      window.editLanguage = (id) => {
+        const item = (state.languages || []).find((x) => x.id === id);
+        if (!item) return;
+        const f = document.getElementById('language-form');
+        if (!f) return;
+        for (const [k, v] of Object.entries(item)) if (f.elements?.[k]) f.elements[k].value = v ?? '';
       };
       window.editProject = (id) => {
-        const p = state.projects.find((x) => x.id === id);
+        const item = (state.projects || []).find((x) => x.id === id);
+        if (!item) return;
         const f = document.getElementById('project-form');
-        for (const [k, v] of Object.entries(p)) {
-          if (k === 'tech_stack') f.elements.tech_stack.value = (p.tech_stack_list || []).join(', ');
-          else if (k === 'is_featured') f.elements.is_featured.checked = Boolean(v);
-          else if (f.elements[k]) f.elements[k].value = v ?? '';
+        if (!f) return;
+        for (const [k, v] of Object.entries(item)) {
+          if (k === 'tech_stack' || k === 'tech_stack_list' || k === 'is_featured') continue;
+          if (f.elements?.[k]) f.elements[k].value = v ?? '';
+        }
+        if (f.elements?.is_featured) {
+          f.elements.is_featured.checked = Boolean(item.is_featured);
+        }
+        if (f.elements?.tech_stack) {
+          let list = Array.isArray(item.tech_stack_list) ? item.tech_stack_list : null;
+          if (!list && typeof item.tech_stack === 'string') {
+            try {
+              const parsed = JSON.parse(item.tech_stack);
+              if (Array.isArray(parsed)) list = parsed;
+            } catch {}
+          }
+          f.elements.tech_stack.value = list ? list.join(', ') : String(item.tech_stack ?? '');
         }
       };
       window.editLink = (id) => {
-        const l = state.links.find((x) => x.id === id);
+        const item = (state.links || []).find((x) => x.id === id);
+        if (!item) return;
         const f = document.getElementById('link-form');
-        for (const [k, v] of Object.entries(l)) if (f.elements[k]) f.elements[k].value = v ?? '';
+        if (!f) return;
+        for (const [k, v] of Object.entries(item)) if (f.elements?.[k]) f.elements[k].value = v ?? '';
       };
       window.editScore = (id) => {
-        const s = (state.scores || []).find((x) => x.id === id);
-        if (!s) return;
+        const item = (state.scores || []).find((x) => x.id === id);
+        if (!item) return;
         const f = document.getElementById('score-admin-form');
-        for (const [k, v] of Object.entries(s)) if (f.elements[k]) f.elements[k].value = v ?? '';
+        if (!f) return;
+        for (const [k, v] of Object.entries(item)) if (f.elements?.[k]) f.elements[k].value = v ?? '';
       };
 
-      document.getElementById('profile-form').addEventListener('submit', async (e) => {
+      document.getElementById('profile-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
           await saveProfileForm();
           notify('Profile saved & KV cache purged.');
           setAvatarStatus('');
         } catch (err) {
-          notify(err.message);
+          notify(err?.message || 'Error');
         }
       });
 
-      document.getElementById('resume-form').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const body = Object.fromEntries(new FormData(e.target));
-        const id = body.id;
-        await api(id ? \`/api/admin/resume/\${id}\` : '/api/admin/resume', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) });
-        e.target.reset();
-        notify('Resume entry saved.');
-        loadAll();
-      });
-      document.getElementById('resume-reset').addEventListener('click', () => document.getElementById('resume-form').reset());
-
-      document.getElementById('project-form').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const fd = new FormData(e.target);
-        const body = Object.fromEntries(fd);
-        body.is_featured = e.target.elements.is_featured.checked;
-        body.tech_stack = String(body.tech_stack || '').split(',').map((s) => s.trim()).filter(Boolean);
-        const id = body.id;
-        await api(id ? \`/api/admin/projects/\${id}\` : '/api/admin/projects', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) });
-        e.target.reset();
-        notify('Project saved.');
-        loadAll();
-      });
-      document.getElementById('project-reset').addEventListener('click', () => document.getElementById('project-form').reset());
-
-      document.getElementById('link-form').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const body = Object.fromEntries(new FormData(e.target));
-        const id = body.id;
-        await api(id ? \`/api/admin/links/\${id}\` : '/api/admin/links', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) });
-        e.target.reset();
-        notify('Link saved.');
-        loadAll();
-      });
-      document.getElementById('link-reset').addEventListener('click', () => document.getElementById('link-form').reset());
-
-      document.getElementById('score-admin-form').addEventListener('submit', async (e) => {
+      document.getElementById('resume-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
-          const body = Object.fromEntries(new FormData(e.target));
+          const form = e.target;
+          const body = Object.fromEntries(new FormData(form));
+          const id = body.id;
+          await api(id ? \`/api/admin/resume/\${id}\` : '/api/admin/resume', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) });
+          resetFormWithId(form);
+          notify('Resume entry saved.');
+          await loadAll();
+        } catch (err) {
+          notify(err?.message || 'Error');
+        }
+      });
+      document.getElementById('resume-reset')?.addEventListener('click', () => {
+        resetFormWithId(document.getElementById('resume-form'));
+      });
+
+      document.getElementById('language-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const form = e.target;
+          const body = Object.fromEntries(new FormData(form));
+          const id = body.id;
+          body.proficiency = Number(body.proficiency === '' ? 100 : body.proficiency);
+          body.sort_order = Number(body.sort_order || 0);
+          await api(id ? \`/api/admin/languages/\${id}\` : '/api/admin/languages', {
+            method: id ? 'PUT' : 'POST',
+            body: JSON.stringify(body)
+          });
+          resetFormWithId(form);
+          notify('Language saved & cache purged.');
+          await loadAll();
+        } catch (err) {
+          notify(err?.message || 'Error');
+        }
+      });
+      document.getElementById('language-reset')?.addEventListener('click', () => {
+        resetFormWithId(document.getElementById('language-form'));
+      });
+
+      document.getElementById('project-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const form = e.target;
+          const fd = new FormData(form);
+          const body = Object.fromEntries(fd);
+          body.is_featured = Boolean(form.elements?.is_featured?.checked);
+          body.tech_stack = String(body.tech_stack || '').split(',').map((s) => s.trim()).filter(Boolean);
+          const id = body.id;
+          await api(id ? \`/api/admin/projects/\${id}\` : '/api/admin/projects', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) });
+          resetFormWithId(form);
+          notify('Project saved.');
+          await loadAll();
+        } catch (err) {
+          notify(err?.message || 'Error');
+        }
+      });
+      document.getElementById('project-reset')?.addEventListener('click', () => {
+        resetFormWithId(document.getElementById('project-form'));
+      });
+
+      document.getElementById('link-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const form = e.target;
+          const body = Object.fromEntries(new FormData(form));
+          const id = body.id;
+          await api(id ? \`/api/admin/links/\${id}\` : '/api/admin/links', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) });
+          resetFormWithId(form);
+          notify('Link saved.');
+          await loadAll();
+        } catch (err) {
+          notify(err?.message || 'Error');
+        }
+      });
+      document.getElementById('link-reset')?.addEventListener('click', () => {
+        resetFormWithId(document.getElementById('link-form'));
+      });
+
+      document.getElementById('score-admin-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const form = e.target;
+          const body = Object.fromEntries(new FormData(form));
           const id = body.id;
           body.score = Number(body.score);
           body.wave_reached = Number(body.wave_reached || 1);
           body.threats_blocked = Number(body.threats_blocked || 0);
           body.max_combo = Number(body.max_combo || 0);
           await api(id ? \`/api/admin/scores/\${id}\` : '/api/admin/scores', { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) });
-          e.target.reset();
+          resetFormWithId(form);
           notify('Score saved.');
           await loadScores(scoresPage.offset);
+          renderOverview();
         } catch (err) {
-          notify(err.message);
+          notify(err?.message || 'Error');
         }
       });
-      document.getElementById('score-reset').addEventListener('click', () => document.getElementById('score-admin-form').reset());
-      document.getElementById('scores-search-btn').addEventListener('click', () => {
-        scoresPage.q = (document.getElementById('scores-search').value || '').trim();
-        loadScores(0).catch((err) => notify(err.message));
+      document.getElementById('score-reset')?.addEventListener('click', () => {
+        resetFormWithId(document.getElementById('score-admin-form'));
       });
-      document.getElementById('scores-prev').addEventListener('click', () => {
-        loadScores(Math.max(0, scoresPage.offset - scoresPage.limit)).catch((err) => notify(err.message));
+      document.getElementById('scores-search-btn')?.addEventListener('click', () => {
+        scoresPage.q = (document.getElementById('scores-search')?.value || '').trim();
+        loadScores(0).catch((err) => notify(err?.message || 'Error'));
       });
-      document.getElementById('scores-next').addEventListener('click', () => {
-        loadScores(scoresPage.offset + scoresPage.limit).catch((err) => notify(err.message));
+      document.getElementById('scores-search')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          scoresPage.q = (e.target.value || '').trim();
+          loadScores(0).catch((err) => notify(err?.message || 'Error'));
+        }
+      });
+      document.getElementById('scores-prev')?.addEventListener('click', () => {
+        loadScores(Math.max(0, scoresPage.offset - scoresPage.limit)).catch((err) => notify(err?.message || 'Error'));
+      });
+      document.getElementById('scores-next')?.addEventListener('click', () => {
+        loadScores(scoresPage.offset + scoresPage.limit).catch((err) => notify(err?.message || 'Error'));
       });
 
-      loadAll().catch((err) => notify(err.message));
+      loadAll().catch((err) => notify(err?.message || 'Error'));
     }
   </script>
 </body>

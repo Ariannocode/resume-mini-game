@@ -1,6 +1,6 @@
 import { SITE_CONFIG } from '../site.config.js';
 import { jsonResponse, publicSecurityHeaders } from './config/security.js';
-import { getPortfolioData, getTopScores } from './data/store.js';
+import { getLeaderboardPage, getPortfolioData } from './data/store.js';
 import { handleAdminRoutes } from './routes/admin.js';
 import { handleGameApi } from './routes/game.js';
 import { handlePublicApi } from './routes/public.js';
@@ -114,11 +114,18 @@ export default {
               : pathname.startsWith('/fa')
                 ? 'fa'
                 : env.DEFAULT_LANG || SITE_CONFIG.defaultLang;
-          const [data, topScores] = await Promise.all([
+          const [data, leaderboardPage] = await Promise.all([
             getPortfolioData(env),
-            getTopScores(env, SITE_CONFIG.gameId, 10)
+            getLeaderboardPage(env, SITE_CONFIG.gameId, { limit: 25, offset: 0 })
           ]);
-          const html = renderPortfolioHtml({ origin, lang, data, topScores });
+          const html = renderPortfolioHtml({
+            origin,
+            lang,
+            data,
+            topScores: leaderboardPage.scores.slice(0, 10),
+            afterTopScores: leaderboardPage.scores.slice(10, 25),
+            totalScores: leaderboardPage.total
+          });
           return new Response(html, {
             status: 200,
             headers: {

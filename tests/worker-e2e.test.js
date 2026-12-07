@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/index.js';
-import { SITE_CONFIG } from '../site.config.js';
+import { SITE_CONFIG, THEME_PALETTES } from '../site.config.js';
 import { hashPassword, randomHex } from '../src/auth/crypto.js';
 import { generateTotpCode, generateTotpSecret } from '../src/auth/totp.js';
 
@@ -153,12 +153,13 @@ function createMockD1({ adminUser }) {
         created_at: '2026-01-01 00:00:00'
       }
     ],
+    languages: (SITE_CONFIG.fallbackLanguages || []).map((lang) => ({ ...lang })),
     visits: [],
     audit_logs: [],
     game_nonces: new Set()
   };
 
-  let nextId = { scores: 2, visits: 1, audit_logs: 1 };
+  let nextId = { scores: 2, languages: 3, visits: 1, audit_logs: 1 };
 
   function execute(sql, params) {
     const norm = sql.replace(/\s+/g, ' ').trim();
@@ -188,6 +189,65 @@ function createMockD1({ adminUser }) {
     if (norm.startsWith('SELECT * FROM links ORDER BY sort_order ASC, id ASC')) {
       const rows = [...tables.links].sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
       return { first: rows[0] || null, all: rows };
+    }
+
+    if (norm.startsWith('SELECT * FROM languages ORDER BY sort_order ASC, id ASC')) {
+      const rows = [...tables.languages].sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
+      return { first: rows[0] || null, all: rows };
+    }
+
+    if (norm.startsWith('INSERT INTO languages')) {
+      const [code, name_fa, name_en, level_fa, level_en, proficiency, sort_order, updated_by] = params;
+      const row = {
+        id: nextId.languages++,
+        code,
+        name_fa,
+        name_en,
+        level_fa,
+        level_en,
+        proficiency,
+        sort_order,
+        updated_by,
+        updated_at: new Date().toISOString()
+      };
+      tables.languages.push(row);
+      return { meta: { last_row_id: row.id, changes: 1 } };
+    }
+
+    if (norm.startsWith('UPDATE languages SET')) {
+      const [code, name_fa, name_en, level_fa, level_en, proficiency, sort_order, updated_by, id] = params;
+      const target = tables.languages.find((l) => l.id === Number(id));
+      if (target) {
+        Object.assign(target, {
+          code,
+          name_fa,
+          name_en,
+          level_fa,
+          level_en,
+          proficiency,
+          sort_order,
+          updated_by,
+          updated_at: new Date().toISOString()
+        });
+      }
+      return { meta: { last_row_id: Number(id), changes: target ? 1 : 0 } };
+    }
+
+    if (norm.startsWith('DELETE FROM languages WHERE id = ?')) {
+      const [id] = params;
+      const before = tables.languages.length;
+      tables.languages = tables.languages.filter((l) => l.id !== Number(id));
+      return { meta: { changes: before - tables.languages.length } };
+    }
+
+    if (norm.startsWith('SELECT COUNT(*) AS ahead FROM scores')) {
+      const [gameId, scoreA, scoreB, createdAt] = params;
+      const ahead = tables.scores.filter(
+        (s) =>
+          s.game_id === gameId &&
+          (s.score > Number(scoreA) || (s.score === Number(scoreB) && String(s.created_at) > String(createdAt)))
+      ).length;
+      return { first: { ahead }, all: [{ ahead }] };
     }
 
     if (norm.startsWith('SELECT COUNT(*) AS total FROM scores')) {
@@ -410,6 +470,7 @@ function createMockD1({ adminUser }) {
         seo_keywords_fa,
         seo_keywords_en,
         active_theme,
+        avatar_data,
         updated_by
       ] = params;
       const profile = tables.site_profile[0];
@@ -425,6 +486,7 @@ function createMockD1({ adminUser }) {
         seo_keywords_fa,
         seo_keywords_en,
         active_theme,
+        avatar_data,
         updated_by,
         updated_at: new Date().toISOString()
       });
@@ -519,6 +581,12 @@ test('E2E (1): Edge SSR bilingual pages, project detail/404, SEO discovery endpo
   assert.match(faHtml, new RegExp(`hreflang="en" href="${ORIGIN}/en/"`));
   assert.match(faHtml, /application\/ld\+json/);
   assert.match(faHtml, /ProfilePage/);
+  assert.match(faHtml, /"knowsLanguage":\[/);
+  assert.match(faHtml, /about-languages-card/);
+  assert.match(faHtml, /id="home-bug-stage"/);
+  assert.match(faHtml, /data-view="game"/);
+  assert.match(faHtml, /id="btn-mute-sfx"/);
+  assert.match(faHtml, /id="btn-pause-game"[^>]*disabled/);
   assert.match(faHtml, /پورتفولیوی پیکسلی \+ Packet Hero/);
   assert.equal(kv.stats.puts, 1, 'Initial SSR should populate portfolio snapshot in KV once');
 
@@ -532,11 +600,30 @@ test('E2E (1): Edge SSR bilingual pages, project detail/404, SEO discovery endpo
   assert.match(enHtml, /Pixel Portfolio \+ Packet Hero/);
   assert.match(enHtml, /id="view-home"/);
   assert.match(enHtml, /id="view-about"/);
+  assert.match(enHtml, /about-languages-card/);
+  assert.match(enHtml, /Persian \(Farsi\)/);
+  assert.match(enHtml, /id="home-bug-stage"/);
+  assert.match(enHtml, /id="home-bug-canvas"/);
+  assert.match(enHtml, /bug-teaser-hint/);
   assert.match(enHtml, /id="view-projects"/);
   assert.match(enHtml, /id="view-connect"/);
   assert.match(enHtml, /id="view-game"/);
+  assert.match(enHtml, /id="btn-mute-sfx"/);
+  assert.match(enHtml, /id="btn-pause-game"[^>]*disabled/);
   assert.match(enHtml, /id="bug-ninja-canvas"/);
+  assert.match(enHtml, /id="leaderboard-after-section"/);
+  assert.match(enHtml, /id="btn-toggle-after-top"/);
+  assert.match(enHtml, /id="leaderboard-after-list"/);
   assert.equal(kv.stats.puts, 1, 'Subsequent read should reuse KV snapshot');
+
+  // Public /api/languages endpoint
+  const langsApiRes = await worker.fetch(makeRequest('/api/languages'), env);
+  assert.equal(langsApiRes.status, 200);
+  assert.equal(langsApiRes.headers.get('Cache-Control'), 'public, max-age=60');
+  const langsApiBody = await langsApiRes.json();
+  assert.equal(langsApiBody.languages.length, 2);
+  assert.equal(langsApiBody.languages[0].code, 'fa');
+  assert.equal(langsApiBody.languages[1].code, 'en');
 
   // Project detail SSR (/fa/projects/:slug) -> 200
   const projRes = await worker.fetch(makeRequest('/fa/projects/packet-hero-portfolio'), env);
@@ -584,6 +671,9 @@ test('E2E (1): Edge SSR bilingual pages, project detail/404, SEO discovery endpo
   assert.match(llmsRes.headers.get('Content-Type') || '', /text\/plain/);
   const llmsTxt = await llmsRes.text();
   assert.match(llmsTxt, /# Arian Naseri \(آرین ناصری\)/);
+  assert.match(llmsTxt, /## Spoken Languages/);
+  assert.match(llmsTxt, /Persian \(Farsi\) \(`FA`\): Native \(100%\)/);
+  assert.match(llmsTxt, /## Interactive Arcade: Bug Ninja/);
   assert.match(llmsTxt, /Pixel Portfolio \+ Packet Hero/);
   assert.match(llmsTxt, new RegExp(`${ORIGIN}/en/projects/packet-hero-portfolio`));
   assert.doesNotMatch(llmsTxt, new RegExp(SECRET_ADMIN_PATH));
@@ -692,6 +782,10 @@ test('E2E (2): Game session start, score validation/submission, replay 409, and 
     assert.equal(submitBody.ok, true);
     assert.equal(submitBody.playerName, 'EdgeRunner');
     assert.equal(submitBody.score, 250);
+    assert.equal(submitBody.playerRank, 1);
+    assert.equal(submitBody.totalPlayers, 2);
+    assert.deepEqual(submitBody.afterTopTen, []);
+    assert.equal(submitBody.hasMore, false);
     assert.ok(Array.isArray(submitBody.scores));
     assert.equal(submitBody.scores[0].player_name, 'EdgeRunner');
 
@@ -788,6 +882,10 @@ test('E2E (2): Game session start, score validation/submission, replay 409, and 
     assert.equal(leaderboardRes.headers.get('Cache-Control'), 'public, max-age=15');
     const leaderboardBody = await leaderboardRes.json();
     assert.equal(leaderboardBody.scores.length, 2);
+    assert.equal(leaderboardBody.total, 2);
+    assert.equal(leaderboardBody.limit, 5);
+    assert.equal(leaderboardBody.offset, 0);
+    assert.equal(leaderboardBody.hasMore, false);
     assert.equal(leaderboardBody.scores[0].player_name, 'EdgeRunner');
     assert.equal(leaderboardBody.scores[0].score, 300);
     assert.equal(leaderboardBody.scores[1].player_name, 'SeedGuardian');
@@ -795,6 +893,92 @@ test('E2E (2): Game session start, score validation/submission, replay 409, and 
     // Verify zero KV writes/deletes occurred on public game traffic
     assert.equal(kv.stats.puts, 0);
     assert.equal(kv.stats.deletes, 0);
+  } finally {
+    t.mock.timers.reset();
+  }
+});
+
+test('E2E (2b): Paginated leaderboard (#11+ ranks) across GET /api/scores, POST /api/scores, and SSR', async (t) => {
+  const { env, db } = await createTestHarness();
+  t.mock.timers.enable({ apis: ['Date'], now: 1700000010000 });
+
+  try {
+    // Seed 26 existing players with scores 1000 down to 750 (leaving SeedGuardian at 200 -> 27 total)
+    for (let i = 0; i < 26; i++) {
+      db.tables.scores.push({
+        id: 100 + i,
+        game_id: 'bug-ninja',
+        player_name: `Ninja${String(i + 1).padStart(2, '0')}`,
+        is_anonymous: 0,
+        score: 1000 - i * 10,
+        wave_reached: 4,
+        threats_blocked: 25,
+        max_combo: 6,
+        client_lang: i % 2 === 0 ? 'en' : 'fa',
+        device_hash: `seed-dev-${i + 1}`,
+        created_at: `2026-01-01 00:${String(i).padStart(2, '0')}:00`
+      });
+    }
+
+    // Submit a new player scoring 885 -> should rank #13 (between 890 at #12 and 880 at #14)
+    const startRes = await worker.fetch(makeRequest('/api/game/start', { method: 'POST' }), env);
+    const { gameToken } = await startRes.json();
+    t.mock.timers.tick(12000);
+
+    const submitRes = await worker.fetch(
+      makeRequest('/api/scores', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          gameToken,
+          score: 885,
+          wave: 4,
+          bugsSliced: 40,
+          maxCombo: 8,
+          playerName: 'Rank13Challenger',
+          deviceId: 'device-rank-13',
+          lang: 'en'
+        })
+      }),
+      env
+    );
+    assert.equal(submitRes.status, 201);
+    const submitBody = await submitRes.json();
+    assert.equal(submitBody.playerRank, 13);
+    assert.equal(submitBody.totalPlayers, 28);
+    assert.equal(submitBody.scores.length, 10);
+    assert.equal(submitBody.afterTopTen.length, 15);
+    assert.equal(submitBody.afterTopTen[2].player_name, 'Rank13Challenger');
+    assert.equal(submitBody.hasMore, true);
+
+    // GET /api/scores?offset=10&limit=15 -> ranks #11-#25 with hasMore: true
+    const page1Res = await worker.fetch(makeRequest('/api/scores?offset=10&limit=15'), env);
+    assert.equal(page1Res.status, 200);
+    const page1 = await page1Res.json();
+    assert.equal(page1.scores.length, 15);
+    assert.equal(page1.total, 28);
+    assert.equal(page1.offset, 10);
+    assert.equal(page1.limit, 15);
+    assert.equal(page1.hasMore, true);
+    assert.equal(page1.scores[2].player_name, 'Rank13Challenger');
+
+    // GET /api/scores?offset=25&limit=20 -> remaining ranks #26-#28 with hasMore: false
+    const page2Res = await worker.fetch(makeRequest('/api/scores?offset=25&limit=20'), env);
+    assert.equal(page2Res.status, 200);
+    const page2 = await page2Res.json();
+    assert.equal(page2.scores.length, 3);
+    assert.equal(page2.total, 28);
+    assert.equal(page2.hasMore, false);
+    assert.equal(page2.scores[2].player_name, 'SeedGuardian');
+
+    // SSR /en/ includes top 10, #11-#25 in #leaderboard-after-list, and visible #btn-load-more-scores
+    const ssrRes = await worker.fetch(makeRequest('/en/'), env);
+    assert.equal(ssrRes.status, 200);
+    const ssrHtml = await ssrRes.text();
+    assert.match(ssrHtml, /Ninja01/);
+    assert.match(ssrHtml, /Rank13Challenger/);
+    assert.match(ssrHtml, /id="after-top-count"> \(15\+\)<\/span>/);
+    assert.match(ssrHtml, /id="btn-load-more-scores" class="pixel-btn btn-mini lb-load-more">/);
   } finally {
     t.mock.timers.reset();
   }
@@ -908,12 +1092,13 @@ test('E2E (3): Hidden admin gate, 2FA login + TOTP, bootstrap, profile update, C
     const bootstrapData = await bootstrapRes.json();
     assert.equal(bootstrapData.profile.display_name_en, 'Arian Naseri');
     assert.equal(bootstrapData.projects.length, 1);
+    assert.equal(bootstrapData.languages.length, 2);
     assert.ok(Array.isArray(bootstrapData.auditLogs));
     assert.ok(bootstrapData.auditLogs.some((log) => log.action === 'ADMIN_LOGIN' && log.status === 'SUCCESS'));
 
     // Populate KV portfolio cache before profile update to verify invalidation
     await worker.fetch(makeRequest('/en/'), env);
-    assert.ok(kv.store.has('portfolio_snapshot_v1'));
+    assert.ok(kv.store.has('portfolio_snapshot_v2'));
 
     // 6. PUT /api/admin/profile WITH matching Origin header -> 200
     const updatedProfile = {
@@ -942,18 +1127,55 @@ test('E2E (3): Hidden admin gate, 2FA login + TOTP, bootstrap, profile update, C
       env
     );
     assert.equal(updateRes.status, 200);
-    assert.equal((await updateRes.json()).ok, true);
-    assert.equal(kv.store.has('portfolio_snapshot_v1'), false, 'Profile update must invalidate KV cache');
+    const updateBody = await updateRes.json();
+    assert.equal(updateBody.ok, true);
+    assert.equal(updateBody.active_theme, 'cyber');
+    assert.equal(kv.store.has('portfolio_snapshot_v2'), false, 'Profile update must invalidate KV cache');
 
-    // Verify public SSR immediately reflects updated profile, game helper, and no anonymous checkbox
+    // Verify public SSR immediately reflects updated profile, cyber fallback, game helper, and no anonymous checkbox
     const updatedEnRes = await worker.fetch(makeRequest('/en/'), env);
     assert.equal(updatedEnRes.status, 200);
     const updatedEnHtml = await updatedEnRes.text();
     assert.match(updatedEnHtml, /Arian Updated/);
     assert.match(updatedEnHtml, /Edge Systems Architect/);
     assert.match(updatedEnHtml, /data-theme="cyber"/);
+    assert.match(updatedEnHtml, new RegExp(`<meta name="theme-color" content="${THEME_PALETTES.cyber.bg}" />`));
     assert.match(updatedEnHtml, /game-helper/);
     assert.doesNotMatch(updatedEnHtml, /anon-checkbox/);
+
+    // 6a. Admin PUT /api/admin/profile accepts amber, handheld, and sakura and updates SSR + /og-card.svg
+    for (const themeKey of ['amber', 'handheld', 'sakura']) {
+      const pal = THEME_PALETTES[themeKey];
+      const themeUpdateRes = await worker.fetch(
+        makeRequest('/api/admin/profile', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: ORIGIN,
+            Cookie: sessionCookie
+          },
+          body: JSON.stringify({ ...updatedProfile, active_theme: themeKey })
+        }),
+        env
+      );
+      assert.equal(themeUpdateRes.status, 200);
+      const themeUpdateBody = await themeUpdateRes.json();
+      assert.equal(themeUpdateBody.ok, true);
+      assert.equal(themeUpdateBody.active_theme, themeKey);
+      assert.equal(kv.store.has('portfolio_snapshot_v2'), false);
+
+      const themedSsrRes = await worker.fetch(makeRequest('/en/'), env);
+      assert.equal(themedSsrRes.status, 200);
+      const themedSsrHtml = await themedSsrRes.text();
+      assert.match(themedSsrHtml, new RegExp(`data-theme="${themeKey}"`));
+      assert.match(themedSsrHtml, new RegExp(`<meta name="theme-color" content="${pal.bg}" />`));
+
+      const themedOgRes = await worker.fetch(makeRequest('/og-card.svg?lang=en'), env);
+      assert.equal(themedOgRes.status, 200);
+      const themedOgSvg = await themedOgRes.text();
+      assert.match(themedOgSvg, new RegExp(`fill="${pal.bg}"`));
+      assert.match(themedOgSvg, new RegExp(`stroke="${pal.primary}"`));
+    }
 
     // 6b. Admin manual score creation, editing, and full participant listing
     const manualScoreRes = await worker.fetch(
@@ -1011,6 +1233,143 @@ test('E2E (3): Hidden admin gate, 2FA login + TOTP, bootstrap, profile update, C
     const adminScoresBody = await adminScoresRes.json();
     assert.equal(adminScoresBody.total, 1);
     assert.equal(adminScoresBody.scores[0].score, 1050);
+
+    // 6c. Admin Languages CRUD (POST, PUT, DELETE) with auth, CSRF, validation, and KV cache invalidation
+    const unauthLangRes = await worker.fetch(
+      makeRequest('/api/admin/languages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
+        body: JSON.stringify({
+          code: 'de',
+          name_fa: 'آلمانی',
+          name_en: 'German',
+          level_fa: 'متوسط',
+          level_en: 'Intermediate',
+          proficiency: 65,
+          sort_order: 3
+        })
+      }),
+      env
+    );
+    assert.equal(unauthLangRes.status, 401);
+
+    const csrfLangRes = await worker.fetch(
+      makeRequest('/api/admin/languages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: sessionCookie },
+        body: JSON.stringify({
+          code: 'de',
+          name_fa: 'آلمانی',
+          name_en: 'German',
+          level_fa: 'متوسط',
+          level_en: 'Intermediate',
+          proficiency: 65,
+          sort_order: 3
+        })
+      }),
+      env
+    );
+    assert.equal(csrfLangRes.status, 403);
+
+    const badLangRes = await worker.fetch(
+      makeRequest('/api/admin/languages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: ORIGIN, Cookie: sessionCookie },
+        body: JSON.stringify({
+          code: 'x',
+          name_fa: 'آلمانی',
+          name_en: 'German',
+          level_fa: 'متوسط',
+          level_en: 'Intermediate',
+          proficiency: 150
+        })
+      }),
+      env
+    );
+    assert.equal(badLangRes.status, 400);
+
+    // Warm KV snapshot before creating language
+    await worker.fetch(makeRequest('/en/'), env);
+    assert.ok(kv.store.has('portfolio_snapshot_v2'));
+
+    const createLangRes = await worker.fetch(
+      makeRequest('/api/admin/languages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: ORIGIN, Cookie: sessionCookie },
+        body: JSON.stringify({
+          code: 'DE',
+          name_fa: 'آلمانی',
+          name_en: 'German',
+          level_fa: 'متوسط (B1)',
+          level_en: 'Intermediate (B1)',
+          proficiency: 65,
+          sort_order: 3
+        })
+      }),
+      env
+    );
+    assert.equal(createLangRes.status, 201);
+    const createLangBody = await createLangRes.json();
+    assert.equal(createLangBody.ok, true);
+    assert.ok(createLangBody.id);
+    assert.equal(kv.store.has('portfolio_snapshot_v2'), false, 'Language create must invalidate KV cache');
+
+    const afterCreateLangs = await (await worker.fetch(makeRequest('/api/languages'), env)).json();
+    assert.equal(afterCreateLangs.languages.length, 3);
+    assert.equal(afterCreateLangs.languages[2].code, 'de');
+    assert.equal(afterCreateLangs.languages[2].proficiency, 65);
+
+    const langSsrHtml = await (await worker.fetch(makeRequest('/en/'), env)).text();
+    assert.match(langSsrHtml, /German/);
+    assert.match(langSsrHtml, /width:65%/);
+    const langLlmsTxt = await (await worker.fetch(makeRequest('/llms.txt'), env)).text();
+    assert.match(langLlmsTxt, /German \(`DE`\): Intermediate \(B1\) \(65%\)/);
+
+    const updateLangRes = await worker.fetch(
+      makeRequest(`/api/admin/languages/${createLangBody.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Origin: ORIGIN, Cookie: sessionCookie },
+        body: JSON.stringify({
+          code: 'de',
+          name_fa: 'آلمانی',
+          name_en: 'German',
+          level_fa: 'پیشرفته (B2)',
+          level_en: 'Upper-Intermediate (B2)',
+          proficiency: 75,
+          sort_order: 3
+        })
+      }),
+      env
+    );
+    assert.equal(updateLangRes.status, 200);
+    assert.equal(kv.store.has('portfolio_snapshot_v2'), false, 'Language update must invalidate KV cache');
+
+    const afterUpdateLangs = await (await worker.fetch(makeRequest('/api/languages'), env)).json();
+    assert.equal(afterUpdateLangs.languages[2].proficiency, 75);
+
+    // Warm KV cache again before delete
+    await worker.fetch(makeRequest('/en/'), env);
+    assert.ok(kv.store.has('portfolio_snapshot_v2'));
+
+    const deleteLangRes = await worker.fetch(
+      makeRequest(`/api/admin/languages/${createLangBody.id}`, {
+        method: 'DELETE',
+        headers: { Origin: ORIGIN, Cookie: sessionCookie }
+      }),
+      env
+    );
+    assert.equal(deleteLangRes.status, 200);
+    assert.equal(kv.store.has('portfolio_snapshot_v2'), false, 'Language delete must invalidate KV cache');
+
+    const afterDeleteLangs = await (await worker.fetch(makeRequest('/api/languages'), env)).json();
+    assert.equal(afterDeleteLangs.languages.length, 2);
+
+    const postLangBootstrap = await (
+      await worker.fetch(makeRequest('/api/admin/bootstrap', { headers: { Cookie: sessionCookie } }), env)
+    ).json();
+    assert.ok(postLangBootstrap.auditLogs.some((log) => log.action === 'CREATE_LANGUAGE'));
+    assert.ok(postLangBootstrap.auditLogs.some((log) => log.action === 'UPDATE_LANGUAGE'));
+    assert.ok(postLangBootstrap.auditLogs.some((log) => log.action === 'DELETE_LANGUAGE'));
 
     // 7. CSRF protection: PUT /api/admin/profile WITHOUT Origin (or Referer) -> 403
     const csrfMissingRes = await worker.fetch(

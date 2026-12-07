@@ -4,18 +4,30 @@ import { getPortfolioData } from '../data/store.js';
 
 export async function handlePublicApi(request, env, pathname) {
   if (request.method === 'GET') {
-    const data = await getPortfolioData(env);
-    if (pathname === '/api/profile') {
-      return jsonResponse({ profile: data.profile }, 200, { 'Cache-Control': 'public, max-age=60' });
-    }
-    if (pathname === '/api/resume') {
-      return jsonResponse({ resume: data.resume }, 200, { 'Cache-Control': 'public, max-age=60' });
-    }
-    if (pathname === '/api/projects') {
-      return jsonResponse({ projects: data.projects }, 200, { 'Cache-Control': 'public, max-age=60' });
-    }
-    if (pathname === '/api/links') {
-      return jsonResponse({ links: data.links }, 200, { 'Cache-Control': 'public, max-age=60' });
+    if (
+      pathname === '/api/profile' ||
+      pathname === '/api/resume' ||
+      pathname === '/api/projects' ||
+      pathname === '/api/links' ||
+      pathname === '/api/languages'
+    ) {
+      const data = await getPortfolioData(env);
+      const cacheHeaders = { 'Cache-Control': 'public, max-age=60' };
+      if (pathname === '/api/profile') {
+        return jsonResponse({ profile: data.profile }, 200, cacheHeaders);
+      }
+      if (pathname === '/api/resume') {
+        return jsonResponse({ resume: data.resume }, 200, cacheHeaders);
+      }
+      if (pathname === '/api/projects') {
+        return jsonResponse({ projects: data.projects }, 200, cacheHeaders);
+      }
+      if (pathname === '/api/links') {
+        return jsonResponse({ links: data.links }, 200, cacheHeaders);
+      }
+      if (pathname === '/api/languages') {
+        return jsonResponse({ languages: data.languages }, 200, cacheHeaders);
+      }
     }
   }
 

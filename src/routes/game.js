@@ -1,7 +1,7 @@
 import { SITE_CONFIG } from '../../site.config.js';
 import { fromBase64Url, randomHex, sha256Hex, signHmacSha256, toBase64Url, verifyHmacSha256 } from '../auth/crypto.js';
 import { checkRateLimit, getClientIp, jsonResponse } from '../config/security.js';
-import { getTopScores } from '../data/store.js';
+import { getLeaderboardPage, getPlayerRank } from '../data/store.js';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -99,6 +99,17 @@ async function resolveDeviceIdentity(request, bodyDeviceId, secret) {
   return { deviceId: '', deviceHash: hash.slice(0, 32) };
 }
 
+async function findDeviceBestScore(db, deviceHash) {
+  return db
+    .prepare(
+      `SELECT id, player_name, score, created_at FROM scores
+       WHERE game_id = ? AND device_hash = ?
+       ORDER BY score DESC, id ASC LIMIT 1`
+    )
+    .bind(SITE_CONFIG.gameId, deviceHash)
+    .first();
+}
+
 export async function handleGameApi(request, env, pathname) {
   const tokenSecret = env.GAME_TOKEN_SECRET || env.JWT_SECRET;
 
@@ -117,9 +128,10 @@ export async function handleGameApi(request, env, pathname) {
 
   if (request.method === 'GET' && pathname === '/api/scores') {
     const url = new URL(request.url);
-    const limit = Number(url.searchParams.get('limit') || 10);
-    const scores = await getTopScores(env, SITE_CONFIG.gameId, limit);
-    return jsonResponse({ scores }, 200, {
+    const limit = url.searchParams.get('limit') ?? 10;
+    const offset = url.searchParams.get('offset') ?? 0;
+    const page = await getLeaderboardPage(env, SITE_CONFIG.gameId, { limit, offset });
+    return jsonResponse(page, 200, {
       'Cache-Control': 'public, max-age=15'
     });
   }
@@ -178,13 +190,7 @@ export async function handleGameApi(request, env, pathname) {
     const { deviceId, deviceHash } = await resolveDeviceIdentity(request, body.deviceId, tokenSecret);
 
     // Enforce one participant name & one best score per device
-    const existingDevice = await env.DB.prepare(
-      `SELECT id, player_name, score FROM scores
-       WHERE game_id = ? AND device_hash = ?
-       ORDER BY score DESC, id ASC LIMIT 1`
-    )
-      .bind(SITE_CONFIG.gameId, deviceHash)
-      .first();
+    const existingDevice = await findDeviceBestScore(env.DB, deviceHash);
 
     if (existingDevice && existingDevice.player_name && existingDevice.player_name.toLowerCase() !== playerName.toLowerCase()) {
       return jsonResponse(
@@ -208,6 +214,7 @@ export async function handleGameApi(request, env, pathname) {
 
     let keptBest = false;
     let bestScore = score;
+    let bestCreatedAt = '';
     if (existingDevice) {
       if (score > Number(existingDevice.score || 0)) {
         await env.DB.prepare(
@@ -217,9 +224,12 @@ export async function handleGameApi(request, env, pathname) {
         )
           .bind(score, wave, threatsBlocked, maxCombo, clientLang, existingDevice.id)
           .run();
+        const updatedRow = await findDeviceBestScore(env.DB, deviceHash);
+        bestCreatedAt = updatedRow?.created_at || '';
       } else {
         keptBest = true;
         bestScore = Number(existingDevice.score || 0);
+        bestCreatedAt = existingDevice.created_at || '';
       }
     } else {
       await env.DB.prepare(
@@ -228,15 +238,39 @@ export async function handleGameApi(request, env, pathname) {
       )
         .bind(SITE_CONFIG.gameId, playerName, score, wave, threatsBlocked, maxCombo, clientLang, deviceHash)
         .run();
+      const insertedRow = await findDeviceBestScore(env.DB, deviceHash);
+      bestCreatedAt = insertedRow?.created_at || '';
     }
 
-    const scores = await getTopScores(env, SITE_CONFIG.gameId, 10);
+    const [boardPage, rankInfo] = await Promise.all([
+      getLeaderboardPage(env, SITE_CONFIG.gameId, { limit: 25, offset: 0 }),
+      getPlayerRank(env, SITE_CONFIG.gameId, bestScore, bestCreatedAt)
+    ]);
+    const scores = boardPage.scores.slice(0, 10);
+    const afterTopTen = boardPage.scores.slice(10, 25);
+    const totalPlayers = rankInfo.totalPlayers || boardPage.total;
+    const hasMore = totalPlayers > 25;
     const headers = {};
     if (deviceId) {
       const isHttps = new URL(request.url).protocol === 'https:';
       headers['Set-Cookie'] = `bh_did=${deviceId}; Path=/; Max-Age=31536000; SameSite=Lax${isHttps ? '; Secure' : ''}`;
     }
-    return jsonResponse({ ok: true, playerName, score, bestScore, keptBest, scores }, keptBest ? 200 : 201, headers);
+    return jsonResponse(
+      {
+        ok: true,
+        playerName,
+        score,
+        bestScore,
+        keptBest,
+        playerRank: rankInfo.rank,
+        totalPlayers,
+        scores,
+        afterTopTen,
+        hasMore
+      },
+      keptBest ? 200 : 201,
+      headers
+    );
   }
 
   return null;
